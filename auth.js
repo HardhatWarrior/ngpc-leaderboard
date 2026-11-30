@@ -717,6 +717,10 @@ window.NGPC_AUTH = (function(){
       row('Gods favoured', Number(data.gods)||0)+
       row('Crew lost', Number(data.lost)||0)+
       row('Blood spilled', (Number(data.blood)||0)+' tiles')+
+      (Array.isArray(data.career) && data.career.length === 7 ?
+        row('Career: sagas / kings / jarls', data.career.slice(0,3).map(v=>Number(v)||0).join(' / '))+
+        row('Career: kills / blood', (Number(data.career[3])||0)+' / '+(Number(data.career[4])||0)+' tiles')+
+        row('Career: Valhalla / days', (Number(data.career[5])||0)+' / '+(Number(data.career[6])||0)) : '')+
     '</table>';
   }
   function renderShutTheBoxScorecardHTML(data){

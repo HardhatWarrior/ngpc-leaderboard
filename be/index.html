@@ -234,16 +234,23 @@
   //   7-11 renown 00000-65535 (HIGHER IS BETTER)   12-14 days 001-255   15-17 kills 000-255
   //   18   crew lost 0-9   19 jarls toppled 0-2   20 gods favoured 0-6   21-23 blood tiles 000-999
   //   24-25 checksum: sum of the char codes of 0-23, mod 1296, two base-36 digits
+  // v2 (55 chars, bloodeagle_43+): version "2", the same 0-23, then the cart's CAREER totals
+  //   24-26 sagas  27-29 kings slain  30-33 jarls toppled  34-38 kills  39-43 blood tiles
+  //   44-47 crew to Valhalla  48-52 days at sea; 53-54 checksum of 0-52
+  const CAREER_SPANS = [[24,27],[27,30],[30,34],[34,39],[39,44],[44,48],[48,53]];
   function payloadChecksumOk(text){
+    const n = text.length - 2;
     let sum = 0;
-    for(let i=0;i<24;i++) sum += text.charCodeAt(i);
-    return sum % 1296 === parseInt(text.slice(24,26), 36);
+    for(let i=0;i<n;i++) sum += text.charCodeAt(i);
+    return sum % 1296 === parseInt(text.slice(n), 36);
   }
   function parseBloodEaglePayload(text){
     if(text.slice(0,2) !== QR_GAME_CODE) return {error:'Unknown game code "'+text.slice(0,2)+'".'};
-    if(text.length !== 26) return {error:"That code is the wrong length for a Blood Eagle score ("+text.length+" of 26 characters)."};
-    if(!/^[0-9A-Z]{26}$/.test(text)) return {error:"That code has characters that can't be in a Blood Eagle score."};
-    if(text[2] !== '1') return {error:'That code is a newer format ("'+text[2]+'") than this page understands.'};
+    const ver = text[2];
+    if(ver !== '1' && ver !== '2') return {error:'That code is a newer format ("'+ver+'") than this page understands.'};
+    const want = ver === '2' ? 55 : 26;
+    if(text.length !== want) return {error:"That code is the wrong length for a Blood Eagle score ("+text.length+" of "+want+" characters)."};
+    if(!/^[0-9A-Z]+$/.test(text)) return {error:"That code has characters that can't be in a Blood Eagle score."};
     if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
     const initials = text.slice(3,6);
     if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code has unreadable initials."};
@@ -251,7 +258,7 @@
     if(!/^\d{17}$/.test(text.slice(7,24))) return {error:"That code has unreadable numbers."};
     const n = (a,b)=>parseInt(text.slice(a,b), 10);
     const d = {
-      game: QR_GAME_CODE, formatVersion: '1', initials: initials,
+      game: QR_GAME_CODE, formatVersion: ver, initials: initials,
       victory: text[6] === 'V',
       renown: n(7,12), days: n(12,15), kills: n(15,18), lost: n(18,19),
       jarls: n(19,20), gods: n(20,21), blood: n(21,24),
@@ -259,6 +266,11 @@
     if(d.renown > 65535) return {error:"That code's Renown is out of range."};
     if(d.days < 1 || d.days > 255 || d.kills > 255) return {error:"That code's days or kills are out of range."};
     if(d.jarls > 2 || d.gods > 6) return {error:"That code claims more jarls or gods than the saga has."};
+    if(ver === '2'){
+      if(!/^\d{29}$/.test(text.slice(24,53))) return {error:"That code has unreadable career numbers."};
+      d.career = CAREER_SPANS.map(([a,b])=>n(a,b));
+      if(d.career[0] < 1) return {error:"That code's career doesn't count this saga."};
+    }
     return d;
   }
 
@@ -296,6 +308,16 @@
       row('Gods favoured', Number(data.gods)||0)+
       row('Crew lost', Number(data.lost)||0)+
       row('Blood spilled', (Number(data.blood)||0)+' tiles')+
+    '</table>' + renderCareerHTML(data);
+  }
+  // the cart's career totals (v2 codes): sagas, kings, jarls, kills, blood, Valhalla, days
+  function renderCareerHTML(data){
+    const c = Array.isArray(data.career) ? data.career.map(v=>Number(v)||0) : null;
+    if(!c || c.length !== 7) return '';
+    const row = (k,v)=>'<tr><td>'+k+'</td><td class="be-val tnum">'+v+'</td></tr>';
+    return '<table class="be-sheet"><tr><td colspan="2"><b>Career on this cart</b></td></tr>'+
+      row('Sagas', c[0])+row('Kings slain', c[1])+row('Jarls toppled', c[2])+row('Enemies slain', c[3])+
+      row('Blood spilled', c[4]+' tiles')+row('Crew in Valhalla', c[5])+row('Days at sea', c[6])+
     '</table>';
   }
 
