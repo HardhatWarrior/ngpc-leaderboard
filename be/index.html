@@ -16,6 +16,22 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <style>
+  .career-badges{ margin-top:16px; }
+  .career-badges .g-head{ display:flex; align-items:center; gap:16px; margin:2px 0 10px; }
+  .career-badges .g-pct{ font-family:"Press Start 2P",monospace; font-size:22px; color:var(--gold,#e8c547); flex:none; }
+  .career-badges .g-sum{ flex:1; min-width:0; font-size:12.5px; }
+  .career-badges .bar{ height:10px; border-radius:5px; background:var(--navy); border:1px solid var(--border); overflow:hidden; margin:6px 0 4px; }
+  .career-badges .bar > i{ display:block; height:100%; background:var(--gold,#e8c547); }
+  .career-badges .g-title{ margin:0 0 4px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent2); }
+  .career-badges .grp{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:12px 0 6px; }
+  .career-badges .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
+  .career-badges .badge{ background:var(--navy); border:1px solid var(--border); border-radius:8px; padding:8px 9px; min-width:0; opacity:.5; }
+  .career-badges .badge b{ display:block; font-size:11.5px; color:var(--dim); overflow-wrap:anywhere; }
+  .career-badges .badge small{ display:block; font-size:10.5px; color:var(--dim); margin-top:2px; overflow-wrap:anywhere; }
+  .career-badges .badge.on{ opacity:1; border-color:var(--gold,#e8c547); background:rgba(232,197,71,.08); }
+  .career-badges .badge.on b{ color:var(--gold,#e8c547); } .career-badges .badge.on b::before{ content:"\2605  "; }
+  .career-badges .badge.on.big{ background:rgba(232,197,71,.2); }
+  .career-badges .fine{ font-size:11px; color:var(--dim); line-height:1.5; margin:10px 0 0; }
   .be-sheet{ width:100%; border-collapse:collapse; margin:4px 0 14px; font-size:11.5px; }
   .be-sheet td{ padding:3px 6px; border-bottom:1px solid var(--border); }
   .be-sheet td.be-val{ text-align:right; font-family:"IBM Plex Mono",monospace; color:var(--cream); }
@@ -202,6 +218,14 @@
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
+
+    <section class="panel">
+      <details id="career-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Career</h2></summary>
+        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
+        <div id="career" style="margin-top:10px"></div>
+      </details>
+    </section>
   </main>
 
   <footer>&copy; 2026 Neo Geo Pocket Homebrew - www.ngpc-dev.com &middot; <a href="mailto:support@ngpc-dev.com" style="color:inherit">support@ngpc-dev.com</a></footer>
@@ -209,6 +233,7 @@
 </div>
 
 <script src="/auth.js"></script>
+<script src="/achievements/badges.js?v=17"></script>
 <script>
 (function(){
   "use strict";
@@ -349,7 +374,7 @@
           '<div class="row-meta">'+meta+'</div></div>'+
         '<div class="score-val tnum">'+(Number(data.renown)||0)+'<small>RENOWN</small></div>'+
       '</div>';
-      return rowHtml + '<div class="row-detail" id="d'+i+'" hidden>'+renderSagaHTML(data)+'</div>';
+      return rowHtml + '<div class="row-detail" id="d'+i+'" hidden>'+renderSagaHTML(data)+viewCareerBtn(data)+'</div>';
     }).join('');
     docs.forEach((d,i)=>{
       const data = d.data();
@@ -376,13 +401,64 @@
     }
   }
 
+  // ---- My Career: the cart's career totals (from the player's newest v2 code, the one with the most
+  // sagas) plus what the board has seen of their sagas; badges from /achievements/badges.js ('be').
+  let careerUid = null, careerBadgeToken = 0;
+  function myUid(){ return window.NGPC_AUTH && NGPC_AUTH.currentUser && NGPC_AUTH.currentUser.uid; }
+  function playerDocs(uid){ return latestDocs.map(d=>d.data()).filter(d=>d.uid === uid); }
+  function careerStatsHTML(docs){
+    const row = (k,v)=>'<tr><td>'+k+'</td><td class="be-val tnum">'+v+'</td></tr>';
+    const v2 = docs.filter(d=>Array.isArray(d.career) && d.career.length === 7)
+      .sort((a,b)=>(b.career[0]-a.career[0]) || ((b.submittedAt||0)-(a.submittedAt||0)));
+    const best = docs.reduce((m,d)=>Math.max(m, Number(d.renown)||0), 0);
+    const wins = docs.filter(d=>d.victory);
+    const fastest = wins.length ? Math.min(...wins.map(d=>Number(d.days)||999)) : 0;
+    let html = '<table class="be-sheet"><tr><td colspan="2"><b>On the leaderboard</b></td></tr>'+
+      row('Sagas submitted', docs.length)+row('Best renown', best)+row('Kings slain', wins.length)+
+      (fastest ? row('Fastest King', fastest+' days') : '')+
+      row('Most blood in a saga', docs.reduce((m,d)=>Math.max(m, Number(d.blood)||0), 0)+' tiles')+'</table>';
+    if(v2.length){
+      const c = v2[0].career.map(v=>Number(v)||0);
+      html += '<table class="be-sheet"><tr><td colspan="2"><b>Career on the cart</b></td></tr>'+
+        row('Sagas', c[0])+row('Kings slain', c[1])+row('Jarls toppled', c[2])+row('Enemies slain', c[3])+
+        row('Blood spilled', c[4]+' tiles')+row('Crew in Valhalla', c[5])+row('Days at sea', c[6])+'</table>';
+    } else {
+      html += '<p class="fine" style="font-size:11px;color:var(--dim)">Cart career totals come with codes from build 43 on.</p>';
+    }
+    return html;
+  }
+  async function drawCareer(){
+    const out = el('career'), me = myUid(), uid = careerUid || me;
+    const viewingOther = !!(careerUid && careerUid !== me);
+    el('career-back').hidden = !viewingOther || !me;
+    const docs = uid ? playerDocs(uid) : [];
+    const name = docs.length && docs[0].username ? '@'+docs[0].username.toUpperCase() : 'Player';
+    el('career-title').textContent = viewingOther ? name + '\u2019s Career' : 'My Career';
+    if(!uid){ out.innerHTML = '<div class="empty-state">Sign in to see your career and badges.</div>'; return; }
+    const token = ++careerBadgeToken;
+    out.innerHTML = (docs.length ? careerStatsHTML(docs) : '<div class="empty-state">'+(viewingOther ? 'No sagas from this player yet.' : 'No sagas yet. Scan the QR code at the end of a saga.')+'</div>')+
+      '<div class="career-badges" id="career-badges"></div>';
+    const P = window.NGPC_BADGES && NGPC_BADGES.PROVIDERS.find(p=>p.key === 'be');
+    if(!P) return;
+    let res = null; try{ res = await P.load({ uid: uid, self: uid === me, scores: docs }); }catch(e){}
+    if(token !== careerBadgeToken) return;
+    el('career-badges').innerHTML = res ? res.html.replace(/<h2 class="g-title">[\s\S]*?<\/h2>/, '<h2 class="g-title">Badges</h2>') : '';
+  }
+  document.addEventListener('click', (e)=>{
+    const v = e.target.closest('.view-career');
+    if(v){ e.stopPropagation(); careerUid = v.dataset.uid; drawCareer(); const p = el('career-panel'); p.open = true; p.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+    if(e.target.closest('#career-mine')){ careerUid = null; drawCareer(); }
+  }, true);
+  if(window.NGPC_AUTH) NGPC_AUTH.onAuthChange(()=>drawCareer());
+  function viewCareerBtn(data){ return data.uid ? '<button type="button" class="btn-secondary view-career" data-uid="'+escapeHtml(data.uid)+'" style="width:auto;display:inline;margin:8px 0 0;padding:4px 10px">View '+escapeHtml(data.username ? '@'+data.username.toUpperCase() : 'player')+'\u2019s career</button>' : ''; }
+
   // Equality-only query (no composite index needed); ranking happens client-side.
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
     const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).limit(500);
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ latestDocs = snap.docs; renderBoard(); },
+      (snap)=>{ latestDocs = snap.docs; renderBoard(); drawCareer(); },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }

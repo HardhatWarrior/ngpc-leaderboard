@@ -524,5 +524,43 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
     ]; }
   }));
 
+  // Blood Eagle (BE): from the player's sagas on /be/; v2 codes carry the cart's career totals
+  // [sagas, kings, jarls, kills, blood, valhalla, days] (the newest = the most sagas).
+  PROVIDERS.push(careerBadges('be', 'Blood Eagle', '/be/', {
+    state(scores){
+      const s = scores.filter(d=>d.game === 'BE');
+      if(!s.length) return null;
+      const v2 = s.filter(d=>Array.isArray(d.career) && d.career.length === 7).sort((a,b)=>(b.career[0]-a.career[0]) || ((b.submittedAt||0)-(a.submittedAt||0)));
+      const c = v2.length ? v2[0].career.map(v=>Number(v)||0) : [0,0,0,0,0,0,0];
+      const max = (f)=>Math.max(0, ...s.map(d=>Number(d[f])||0));
+      const wins = s.filter(d=>d.victory);
+      return { c: c, renown: max('renown'), jarls: max('jarls'), gods: max('gods'), blood: max('blood'), kills: max('kills'),
+        wins: wins.length, fastWin: wins.length ? Math.min(...wins.map(d=>Number(d.days)||999)) : 0,
+        cleanWin: wins.some(d=>(Number(d.lost)||0) === 0) };
+    },
+    list(st){ const c = st.c, kings = Math.max(c[1], st.wins); return [
+      ['Saga','THE VOW','submit a saga', false, true],
+      ['Saga','SKALD-WORTHY','10 sagas on the cart', false, c[0] >= 10, c[0]+' / 10 sagas'],
+      ['Saga','LEGEND OF KARMOY','50 sagas on the cart', true, c[0] >= 50, c[0]+' / 50 sagas'],
+      ['Vengeance','HAKON\u2019S BANE','topple a jarl', false, st.jarls >= 1],
+      ['Vengeance','NORTH AND SOUTH','topple both jarls in one saga', false, st.jarls >= 2],
+      ['Vengeance','KINGSLAYER','slay King Gorm', true, kings >= 1],
+      ['Vengeance','THE SUN RETURNS','slay the King 5 times', true, kings >= 5, kings+' / 5'],
+      ['Vengeance','NONE LEFT BEHIND','slay the King with no crew lost', true, st.cleanWin],
+      ['Vengeance','SWIFT KEEL','slay the King within 40 days', false, st.fastWin > 0 && st.fastWin <= 40],
+      ['Blood','BLOODIED','100 blood tiles in one saga', false, st.blood >= 100],
+      ['Blood','RED TIDE','1,000 blood tiles on the cart', false, c[4] >= 1000, c[4].toLocaleString()+' / 1,000'],
+      ['Blood','BLOOD EAGLE','10,000 blood tiles on the cart', true, c[4] >= 10000, c[4].toLocaleString()+' / 10,000'],
+      ['Blood','HUNDRED SLAIN','100 enemies slain on the cart', false, c[3] >= 100, c[3]+' / 100'],
+      ['Blood','THOUSAND SLAIN','1,000 enemies slain on the cart', true, c[3] >= 1000, c[3].toLocaleString()+' / 1,000'],
+      ['Gods','FAVOURED','the favour of 3 gods in one saga', false, st.gods >= 3],
+      ['Gods','ALL THE AESIR','the favour of all 6 gods in one saga', true, st.gods >= 6],
+      ['Gods','VALHALLA\u2019S DOOR','send 10 crew to Valhalla', false, c[5] >= 10, c[5]+' / 10'],
+      ['Renown','1,000 RENOWN','a saga of 1,000 renown or more', false, st.renown >= 1000, 'Best '+st.renown.toLocaleString()],
+      ['Renown','2,500 RENOWN','a saga of 2,500 renown or more', false, st.renown >= 2500, 'Best '+st.renown.toLocaleString()],
+      ['Renown','4,000 RENOWN','a saga of 4,000 renown or more', true, st.renown >= 4000, 'Best '+st.renown.toLocaleString()],
+    ]; }
+  }));
+
 window.NGPC_BADGES = { PROVIDERS: PROVIDERS, esc: esc, fmtDate: fmtDate };
 })();
