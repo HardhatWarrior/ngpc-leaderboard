@@ -655,7 +655,7 @@
     confirmMsg.innerHTML = '<div class="msg ok">Submitting…</div>';
     const record = {
       game: QR_GAME_CODE,
-      formatVersion: '1',
+      formatVersion: pending.formatVersion === '2' ? '2' : '1',
       initials: pending.initials,
       victory: pending.victory,
       renown: pending.renown,
@@ -671,6 +671,7 @@
       username: authedUser.username,
       approved: !!authedUser.approved,
     };
+    if(record.formatVersion === '2' && Array.isArray(pending.career)) record.career = pending.career.slice(0, 7);
     try{
       const res = await writeScore(record);
       btn.disabled = false;
