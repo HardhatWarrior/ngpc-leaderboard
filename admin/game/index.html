@@ -271,6 +271,7 @@
     </div>
 
     <div class="current-value" style="margin-top:16px" id="stats-line">Downloaded &mdash; times &middot; Played &mdash; times (in-browser)</div>
+    <div class="current-value" style="margin-top:10px" id="dl-log" hidden></div>
     <div class="current-value" id="scan-source-line">Loading scan-source breakdown&hellip;</div>
 
     <div style="margin-top:20px">
@@ -2328,6 +2329,24 @@
     } else {
       statsLineEl.innerHTML = dlText+' &middot; No in-browser player for this game';
     }
+
+    // Signed-in downloads (downloadLog, auth.js logDownload(), logged since 2026-12-02): who and
+    // when. Admin-only read -- a developer's query is denied and the panel just stays hidden.
+    const dlLogEl = el('dl-log');
+    db.collection('downloadLog').where('slug', '==', slug).get().then(async snap=>{
+      const rows = snap.docs.map(d=>d.data()).sort((a,b)=>(b.at ? b.at.toMillis() : 0) - (a.at ? a.at.toMillis() : 0));
+      const names = {};
+      await Promise.all([...new Set(rows.map(r=>r.uid))].map(uid=>
+        db.collection('users').doc(uid).get().then(u=>{ names[uid] = (u.exists && u.data().username) || uid; }).catch(()=>{ names[uid] = uid; })));
+      const KIND = { rom:'ROM', patch:'patched ROM', patch5c:'patched ROM (5-course)', ips:'.ips' };
+      const total = hasPatch ? (data.patchApplied||0) + (data.patchApplied5c||0) + (data.ipsDownloads||0) : downloads;
+      let html = '<b>Signed-in downloads</b> (logged since Dec 2, 2026): <b>' + rows.length + '</b> of ' + total + ' total';
+      html += rows.length ? '<div style="margin-top:6px;max-height:220px;overflow:auto">' + rows.map(r=>
+        '<div>' + (r.at ? r.at.toDate().toLocaleString() : '&mdash;') + ' &middot; <b>' + escapeHtml(names[r.uid]) + '</b> &middot; ' + escapeHtml(KIND[r.kind] || r.kind) + '</div>').join('') + '</div>'
+        : '<div style="margin-top:6px">None yet.</div>';
+      dlLogEl.innerHTML = html;
+      dlLogEl.hidden = false;
+    }).catch(()=>{ dlLogEl.hidden = true; });
 
     // Scan-source breakdown: 'qr' is a real camera/photo scan (incl. the on-device QR's own deep
     // link), 'capture' is the in-browser player's Screen Capture API flow (play/<game>/index.html

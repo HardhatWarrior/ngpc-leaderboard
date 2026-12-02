@@ -1622,6 +1622,19 @@ service cloud.firestore {
     // before-rules-evaluate trick as meta/siteStats keeps a client from setting either counter to
     // an arbitrary value: a create must start at exactly 1, and an update may only step the count
     // field by exactly +1, touching no other field.
+    // downloadLog/{autoId} -- one row per SIGNED-IN download (auth.js logDownload()): ROM click,
+    // patched ROM, or raw .ips. Create-only, the caller's own uid, server timestamp; admin-only read.
+    match /downloadLog/{docId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'slug', 'kind', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.slug is string && request.resource.data.slug.matches('^[a-z0-9-]{1,24}$')
+        && request.resource.data.kind in ['rom', 'patch', 'patch5c', 'ips']
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     match /pageViews/{pathKey} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['path', 'total', 'lastViewedAt'])

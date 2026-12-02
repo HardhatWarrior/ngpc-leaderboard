@@ -149,6 +149,20 @@ window.NGPC_AUTH = (function(){
         { romDownloads: firebase.firestore.FieldValue.increment(1) }, { merge: true }
       ).catch(()=>{}); // non-critical -- a blocked/offline write should never affect the download itself
     }catch(e){ /* non-critical */ }
+    logDownload(slug, 'rom');
+  }
+
+  // Signed-in downloads also leave one downloadLog/{autoId} row {uid, slug, kind, at} so the admin
+  // game page can list WHO downloaded (anonymous downloads stay counter-only). Rules: create-only,
+  // uid must be the caller's own, admin-only read. Started 2026-12-02 -- earlier totals have no split.
+  const LOG_KINDS = { rom:'rom', patchApplied:'patch', patchApplied5c:'patch5c', ipsDownloads:'ips' };
+  function logDownload(slug, kind){
+    try{
+      const u = auth.currentUser; if(!u) return;
+      db.collection('downloadLog').add({
+        uid: u.uid, slug: String(slug), kind, at: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(()=>{});
+    }catch(e){ /* non-critical */ }
   }
 
   // Other public +1-only counters on a game doc (firestore.rules games/{slug} allows exactly these, +1 each):
@@ -160,6 +174,7 @@ window.NGPC_AUTH = (function(){
       const upd = {}; upd[field] = firebase.firestore.FieldValue.increment(1);
       db.collection('games').doc(slug).set(upd, { merge: true }).catch(()=>{});
     }catch(e){ /* non-critical */ }
+    logDownload(slug, LOG_KINDS[field]);
   }
 
   const EMAIL_DOMAIN = 'users.ngpc-dev.com';
