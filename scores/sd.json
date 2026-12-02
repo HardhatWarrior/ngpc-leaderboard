@@ -3,6 +3,12 @@
   "order": "asc",
   "scores": [
     {
+      "name": "LITHY",
+      "initials": "JTV",
+      "score": 174,
+      "date": "2026-12-02"
+    },
+    {
       "name": "HARDHATWARRIOR",
       "initials": "DJD",
       "score": 265,
@@ -86,6 +92,12 @@
       }
     ],
     "M": [
+      {
+        "name": "LITHY",
+        "initials": "JTV",
+        "score": 174,
+        "date": "2026-12-02"
+      },
       {
         "name": "HARDHATWARRIOR",
         "initials": "DJD",
