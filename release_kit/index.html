@@ -2347,10 +2347,67 @@ function drawEl(c,e,exp){
  }
  c.restore();
 }
+
+/* ---------- spread background: one picture across a pair of facing pages (2-3, 4-5, ...) ---------- */
+function spreadInfo(pi){
+ if(pi==null)pi=cur;
+ var n=pi+1;if(n<2)return null;
+ var li=(n%2===0)?pi:pi-1;
+ return {li:li,left:li+1,right:li+2,host:pages[li],half:(n%2===0)?0:1,hasRight:li+1<pages.length};
+}
+function drawSpreadBg(c,pi){
+ var s=spreadInfo(pi);if(!s||!s.host||!s.host.spread||!s.host.spread.imgId)return;
+ var sb=s.host.spread,rec=imgs[sb.imgId];if(!rec||!rec.el)return;
+ var SW=2*W,iw=rec.w,ih=rec.h,k=(sb.fit==='contain'?Math.min(SW/iw,H/ih):Math.max(SW/iw,H/ih))*(sb.zoom||1);
+ var dw=iw*k,dh=ih*k,dx=(SW-dw)/2+(sb.px||0)/100*SW-s.half*W,dy=(H-dh)/2+(sb.py||0)/100*H;
+ c.save();c.beginPath();c.rect(0,0,W,H);c.clip();c.globalAlpha=Math.max(0,Math.min(1,sb.op));
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ c.drawImage(rec.el,dx,dy,dw,dh);c.restore();
+}
+function sanSpread(o){
+ if(!o||typeof o!=='object'||!o.imgId)return null;
+ var n=function(v,d,a,b){v=parseFloat(v);return isFinite(v)?Math.max(a,Math.min(b,v)):d;};
+ return {imgId:String(o.imgId),op:n(o.op,0.25,0,1),fit:o.fit==='contain'?'contain':'cover',zoom:n(o.zoom,1,0.2,4),px:n(o.px,0,-100,100),py:n(o.py,0,-100,100)};
+}
+function renderSpreadPrev(){
+ var c=document.getElementById('spreadPrev');if(!c||!c.isConnected)return;
+ var s=spreadInfo();if(!s)return;
+ var sc=c.width/(2*W),x=c.getContext('2d');
+ x.setTransform(1,0,0,1,0,0);x.fillStyle='#8a8ea3';x.fillRect(0,0,c.width,c.height);
+ for(var h=0;h<2;h++){
+  var pi=s.li+h;if(pi>=pages.length)continue;
+  x.save();x.setTransform(sc,0,0,sc,h*W*sc,0);x.beginPath();x.rect(0,0,W,H);x.clip();drawScene(x,true,pi);x.restore();
+ }
+ x.setTransform(1,0,0,1,0,0);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(c.width/2-0.5,0,1,c.height);
+}
+function buildSpread(){
+ var d=section('Spread background',true),b=d._b,s=spreadInfo();
+ if(!s){b.append(mk('p',{className:'small',textContent:'Page 1 is the cover and stands alone. Spreads start at pages 2–3: go to page 2 or later to set one picture that runs across two facing pages.'}));return d;}
+ b.append(mk('p',{className:'small',textContent:'Applies to pages '+s.left+' and '+s.right+' together. The picture sits behind everything on both pages.'}));
+ var sp=s.host.spread;
+ var ab=mk('div',{className:'acts'});
+ ab.append(btn(sp?'Replace picture…':'Choose picture…',function(){openPicker('__spread');},'primary'));
+ if(sp)ab.append(btn('Remove',function(){s.host.spread=null;commit();rebuildInspector();draw();buildStrip();say('Spread background removed.');},''));
+ b.append(ab);
+ if(!sp)return d;
+ if(!s.hasRight)b.append(mk('p',{className:'small',textContent:'Page '+s.right+' does not exist yet. Add a page to see the whole picture.'}));
+ var cv2=mk('canvas',{id:'spreadPrev'});cv2.width=360;cv2.height=Math.max(20,Math.round(360*H/(2*W)));
+ cv2.style.cssText='width:100%;max-width:360px;height:auto;display:block;margin:8px 0;border:1px solid #2b2e45;border-radius:4px';
+ cv2.setAttribute('aria-label','Preview of pages '+s.left+' and '+s.right+' side by side');
+ b.append(cv2);
+ b.append(rowOf('Opacity',pctC(sp,'op')));
+ b.append(rowOf('Fit',selectC(sp,'fit',[['cover','Fill both pages (crop)'],['contain','Fit inside']])));
+ b.append(rowOf('Zoom',rangeC(sp,'zoom',0.2,4,0.01)));
+ b.append(rowOf('Pan X',rangeC(sp,'px',-100,100,1)));
+ b.append(rowOf('Pan Y',rangeC(sp,'py',-100,100,1)));
+ setTimeout(renderSpreadPrev,0);
+ return d;
+}
 function drawScene(c,exp,pi){
  if(pi==null)pi=cur;
  var p=pages[pi];ctxPage=pi+1;ctxPages=pages.length;
  c.fillStyle=p.bg;c.fillRect(0,0,W,H);
+ drawSpreadBg(c,pi);
  p.els.forEach(function(e){drawEl(c,e,exp);});
 }
 function handlesFor(e){return e.type==='text'?[[-1,0],[1,0]]:[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]];}
@@ -2435,7 +2492,7 @@ function renderThumb(i){
 function scheduleThumb(){
  clearTimeout(thumbTimer);
  thumbTimer=setTimeout(function(){
-  renderThumb(cur);
+  renderThumb(cur);var sp0=spreadInfo();if(sp0){renderThumb(sp0.li);if(sp0.li+1<pages.length)renderThumb(sp0.li+1);}renderSpreadPrev();
   if(pages.some(function(p){return hasTokPage(p);}))pages.forEach(function(p,i){if(i!==cur)renderThumb(i);});
  },220);
 }
@@ -2560,7 +2617,8 @@ function serialize(withImgs){
  var o={v:1,kind:'manual',size:size,print:printCfg,pages:pages,cur:cur};
  if(withImgs){
   o.imgs={};
-  pages.forEach(function(p){p.els.forEach(function(e){if(e.type==='image'&&e.imgId&&String(e.imgId).indexOf('badge_')!==0&&String(e.imgId).indexOf('tpl_')!==0&&imgs[e.imgId])o.imgs[e.imgId]={src:imgs[e.imgId].src,name:imgs[e.imgId].name||''};});});
+  pages.forEach(function(p){p.els.forEach(function(e){if(e.type==='image'&&e.imgId&&String(e.imgId).indexOf('badge_')!==0&&String(e.imgId).indexOf('tpl_')!==0&&imgs[e.imgId])o.imgs[e.imgId]={src:imgs[e.imgId].src,name:imgs[e.imgId].name||''};});
+   var sb=p.spread;if(sb&&sb.imgId&&imgs[sb.imgId])o.imgs[sb.imgId]={src:imgs[sb.imgId].src,name:imgs[sb.imgId].name||''};});
  }
  return JSON.stringify(o,clean);
 }
@@ -2597,7 +2655,7 @@ async function loadProject(o){
  size={wmm:Math.min(400,Math.max(30,parseFloat(sz.wmm)||103)),hmm:Math.min(400,Math.max(30,parseFloat(sz.hmm)||120))};
  applySizePx();
  if(o.print)printCfg=Object.assign(printCfg,o.print);
- pages=o.pages.map(function(p){return {id:p.id||uid(),guides:sanitizeGuides(p.guides),bg:/^#[0-9a-f]{6}$/i.test(p.bg||'')?p.bg:'#ffffff',els:(Array.isArray(p.els)?p.els:[]).filter(function(e){return e&&(e.type==='text'||e.type==='image'||e.type==='rect');}).map(sanitize)};});
+ pages=o.pages.map(function(p){return {id:p.id||uid(),guides:sanitizeGuides(p.guides),bg:/^#[0-9a-f]{6}$/i.test(p.bg||'')?p.bg:'#ffffff',spread:sanSpread(p.spread),els:(Array.isArray(p.els)?p.els:[]).filter(function(e){return e&&(e.type==='text'||e.type==='image'||e.type==='rect');}).map(sanitize)};});
  cur=Math.min(Math.max(0,o.cur|0),pages.length-1);els=pages[cur].els;setSel([]);layoutAll();
 }
 
@@ -2627,6 +2685,14 @@ function newImageEl(id,at){
 async function placeFiles(files,targetId,at){
  files=files.filter(function(f){return /^image\//.test(f.type);});
  if(!files.length){say('No image files found.');return;}
+ if(targetId==='__spread'){
+  var si=spreadInfo();if(!si||!si.host){say('Spread backgrounds start on page 2.');return;}
+  var sid=null;try{sid=await ingest(files[0]);}catch(err){sid=null;}
+  if(!sid){say('Could not read that image.');return;}
+  var old=si.host.spread;
+  si.host.spread={imgId:sid,op:old?old.op:0.25,fit:'cover',zoom:1,px:0,py:0};
+  commit();rebuildInspector();draw();buildStrip();say('Spread background set for pages '+si.left+'\u2013'+si.right+'.');return;
+ }
  var done=0,last=null;
  for(var i=0;i<files.length;i++){
   var id;
@@ -2914,7 +2980,7 @@ function rebuildInspector(){
  var e=byId(selId);
  if(e)panelEl.append(buildSelected(e),buildCopy());
  else if(selIds.length>1)panelEl.append(buildMulti(),buildCopy());
- panelEl.append(buildPage(),buildLayout(),buildGuides(),buildLayers());
+ panelEl.append(buildPage(),buildSpread(),buildLayout(),buildGuides(),buildLayers());
  refreshInspector();updateUndo();
 }
 
@@ -3969,7 +4035,8 @@ var INIT_PROMISE=(async function init(){
 function buildSharedPictures(e,b){
  var own={};
  try{var lists=(typeof pages!=='undefined'&&pages&&pages.length)?pages.map(function(p){return p.els||[];}):[els];
-  lists.forEach(function(l){l.forEach(function(x){if(x&&x.imgId)own[x.imgId]=1;});});}catch(err){}
+  lists.forEach(function(l){l.forEach(function(x){if(x&&x.imgId)own[x.imgId]=1;});});
+  if(typeof pages!=='undefined'&&pages)pages.forEach(function(p){if(p.spread&&p.spread.imgId)own[p.spread.imgId]=1;});}catch(err){}
  var ids=Object.keys(imgs).filter(function(k){return k.indexOf('badge_')!==0&&k.indexOf('tpl_')!==0&&imgs[k]&&imgs[k].src&&k!==e.imgId;});
  if(!ids.length)return;
  var mine=ids.filter(function(k){return own[k];}),other=ids.filter(function(k){return !own[k];});
