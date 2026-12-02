@@ -409,6 +409,34 @@
     </div>
   </section>
 
+  <section class="panel" id="downloads-content" hidden>
+    <div class="panel-header collapsed" data-toggle="downloads-body" role="button" tabindex="0" aria-expanded="false">
+      <h2>Downloads</h2>
+      <span class="chevron">&#9660;</span>
+    </div>
+    <div class="panel-body" id="downloads-body" hidden>
+      <p class="hint">All-time totals are anonymous counters (ROM downloads, or patched ROMs + .ips for patch games). Signed-in downloads are logged with who/when since Dec 2, 2026 only, so they can't be subtracted from the older totals.</p>
+      <div id="downloads-status"></div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Game</th><th>All-time total</th><th>Signed-in</th><th>Last signed-in</th></tr>
+          </thead>
+          <tbody id="downloads-rows"></tbody>
+        </table>
+      </div>
+      <h3 style="margin-top:16px">Recent signed-in downloads</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>When</th><th>Player</th><th>Game</th><th>Type</th></tr>
+          </thead>
+          <tbody id="downloads-recent-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <footer><a href="/">&larr; All games</a></footer>
 </div>
 
@@ -1256,6 +1284,42 @@
       : '<tr><td colspan="2" style="color:var(--dim)">No page views tracked yet.</td></tr>';
   }
 
+  // Downloads panel: games/{slug} anonymous totals + downloadLog (auth.js logDownload(), signed-in only).
+  async function loadDownloads(db){
+    el('downloads-content').hidden = false;
+    const statusEl = el('downloads-status');
+    statusEl.textContent = 'Loading…';
+    const [gSnap, lSnap] = await Promise.all([db.collection('games').get(), db.collection('downloadLog').get()]);
+    const games = {};
+    gSnap.forEach(d=>{
+      const x = d.data();
+      const total = (x.romDownloads||0) + (x.patchApplied||0) + (x.patchApplied5c||0) + (x.ipsDownloads||0);
+      games[d.id] = { slug: d.id, name: x.name || d.id, total, signed: 0, last: null };
+    });
+    const logs = lSnap.docs.map(d=>d.data()).filter(r=>r.at).sort((a,b)=>b.at.toMillis()-a.at.toMillis());
+    logs.forEach(r=>{
+      const g = games[r.slug] || (games[r.slug] = { slug: r.slug, name: r.slug, total: 0, signed: 0, last: null });
+      g.signed++;
+      if(!g.last) g.last = r.at.toDate();
+    });
+    const names = {};
+    const recent = logs.slice(0, 50);
+    await Promise.all([...new Set(recent.map(r=>r.uid))].map(uid=>
+      db.collection('users').doc(uid).get().then(u=>{ names[uid] = (u.exists && u.data().username) || uid; }).catch(()=>{ names[uid] = uid; })));
+    const rows = Object.values(games).filter(g=>g.total || g.signed).sort((a,b)=>b.signed-a.signed || b.total-a.total);
+    statusEl.innerHTML = '<div class="stats-row">'
+      + [['All-time downloads', rows.reduce((n,g)=>n+g.total,0)], ['Signed-in (logged)', logs.length], ['Signed-in players', new Set(logs.map(r=>r.uid)).size]]
+        .map(([l,n])=>'<div class="stat-tile"><div class="n tnum">'+n+'</div><div class="l">'+l+'</div></div>').join('')
+      + '</div>';
+    el('downloads-rows').innerHTML = rows.length
+      ? rows.map(g=>'<tr><td><a href="/admin/game/?g='+encodeURIComponent(g.slug)+'">'+escapeHtml(g.name)+'</a></td><td class="tnum">'+g.total+'</td><td class="tnum">'+g.signed+'</td><td>'+(g.last ? g.last.toLocaleString() : '&mdash;')+'</td></tr>').join('')
+      : '<tr><td colspan="4" style="color:var(--dim)">No downloads yet.</td></tr>';
+    const KIND = { rom:'ROM', patch:'Patched ROM', patch5c:'Patched ROM (5-course)', ips:'.ips' };
+    el('downloads-recent-rows').innerHTML = recent.length
+      ? recent.map(r=>'<tr><td>'+r.at.toDate().toLocaleString()+'</td><td><a href="/user/?u='+encodeURIComponent(names[r.uid])+'">'+escapeHtml(names[r.uid])+'</a></td><td>'+escapeHtml((games[r.slug]||{}).name||r.slug)+'</td><td>'+escapeHtml(KIND[r.kind]||r.kind)+'</td></tr>').join('')
+      : '<tr><td colspan="4" style="color:var(--dim)">None yet &mdash; logging started Dec 2, 2026.</td></tr>';
+  }
+
   async function boot(){
     if(!window.NGPC_AUTH){
       deniedEl.hidden = false;
@@ -1388,6 +1452,12 @@
       siteStatsContentEl.hidden = false;
       siteStatsStatusEl.innerHTML = '<div class="msg err">Couldn’t load site stats: '+escapeHtml((e&&e.message)||'unknown error')
         +'. If you just added this feature, make sure the updated firestore.rules has been published to Firebase Console.</div>';
+    }
+    try{
+      await loadDownloads(NGPC_AUTH.db);
+    }catch(e){
+      el('downloads-content').hidden = false;
+      el('downloads-status').innerHTML = '<div class="msg err">Couldn’t load downloads: '+escapeHtml((e&&e.message)||'unknown error')+'</div>';
     }
   }
   boot();
