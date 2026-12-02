@@ -25,6 +25,12 @@
   "boards": {
     "E": [
       {
+        "name": "LITHY",
+        "initials": "JTV",
+        "score": 137,
+        "date": "2026-12-02"
+      },
+      {
         "name": "HARDHATWARRIOR",
         "initials": "DJD",
         "score": 150,
@@ -77,12 +83,6 @@
         "initials": "DJD",
         "score": 304,
         "date": "2026-09-22"
-      },
-      {
-        "name": "ICERJO",
-        "initials": "AEJ",
-        "score": 369,
-        "date": "2026-09-30"
       }
     ],
     "M": [
