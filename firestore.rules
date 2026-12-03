@@ -921,7 +921,8 @@ service cloud.firestore {
         return d.game == 'BE'
           && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'victory', 'renown', 'days', 'kills', 'lost', 'jarls', 'gods', 'blood', 'career', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           && (d.formatVersion == '1' && !('career' in d)
-              || d.formatVersion == '2' && d.career is list && d.career.size() == 7)
+              || d.formatVersion == '2' && d.career is list && d.career.size() == 7
+              || d.formatVersion == '3' && d.career is list && d.career.size() == 9)
           && d.initials is string && d.initials.matches('^[A-Z]{3}$')
           && d.victory is bool
           && d.renown is int && d.renown >= 0 && d.renown <= 65535

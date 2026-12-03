@@ -233,7 +233,7 @@
 </div>
 
 <script src="/auth.js"></script>
-<script src="/achievements/badges.js?v=17"></script>
+<script src="/achievements/badges.js?v=18"></script>
 <script>
 (function(){
   "use strict";
@@ -272,8 +272,8 @@
   function parseBloodEaglePayload(text){
     if(text.slice(0,2) !== QR_GAME_CODE) return {error:'Unknown game code "'+text.slice(0,2)+'".'};
     const ver = text[2];
-    if(ver !== '1' && ver !== '2') return {error:'That code is a newer format ("'+ver+'") than this page understands.'};
-    const want = ver === '2' ? 55 : 26;
+    if(ver !== '1' && ver !== '2' && ver !== '3') return {error:'That code is a newer format ("'+ver+'") than this page understands.'};
+    const want = ver === '3' ? 61 : (ver === '2' ? 55 : 26);
     if(text.length !== want) return {error:"That code is the wrong length for a Blood Eagle score ("+text.length+" of "+want+" characters)."};
     if(!/^[0-9A-Z]+$/.test(text)) return {error:"That code has characters that can't be in a Blood Eagle score."};
     if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
@@ -291,9 +291,10 @@
     if(d.renown > 65535) return {error:"That code's Renown is out of range."};
     if(d.days < 1 || d.days > 255 || d.kills > 255) return {error:"That code's days or kills are out of range."};
     if(d.jarls > 2 || d.gods > 6) return {error:"That code claims more jarls or gods than the saga has."};
-    if(ver === '2'){
-      if(!/^\d{29}$/.test(text.slice(24,53))) return {error:"That code has unreadable career numbers."};
+    if(ver === '2' || ver === '3'){
+      if(!/^\d+$/.test(text.slice(24, want - 2))) return {error:"That code has unreadable career numbers."};
       d.career = CAREER_SPANS.map(([a,b])=>n(a,b));
+      if(ver === '3') d.career.push(n(53,56), n(56,59));   // halls burned, thralls taken
       if(d.career[0] < 1) return {error:"That code's career doesn't count this saga."};
     }
     return d;
@@ -338,11 +339,12 @@
   // the cart's career totals (v2 codes): sagas, kings, jarls, kills, blood, Valhalla, days
   function renderCareerHTML(data){
     const c = Array.isArray(data.career) ? data.career.map(v=>Number(v)||0) : null;
-    if(!c || c.length !== 7) return '';
+    if(!c || (c.length !== 7 && c.length !== 9)) return '';
     const row = (k,v)=>'<tr><td>'+k+'</td><td class="be-val tnum">'+v+'</td></tr>';
     return '<table class="be-sheet"><tr><td colspan="2"><b>Career on this cart</b></td></tr>'+
       row('Sagas', c[0])+row('Kings slain', c[1])+row('Jarls toppled', c[2])+row('Enemies slain', c[3])+
       row('Blood spilled', c[4]+' tiles')+row('Crew in Valhalla', c[5])+row('Days at sea', c[6])+
+      (c.length === 9 ? row('Halls burned', c[7])+row('Thralls taken', c[8]) : '')+
     '</table>';
   }
 
@@ -408,7 +410,7 @@
   function playerDocs(uid){ return latestDocs.map(d=>d.data()).filter(d=>d.uid === uid); }
   function careerStatsHTML(docs){
     const row = (k,v)=>'<tr><td>'+k+'</td><td class="be-val tnum">'+v+'</td></tr>';
-    const v2 = docs.filter(d=>Array.isArray(d.career) && d.career.length === 7)
+    const v2 = docs.filter(d=>Array.isArray(d.career) && (d.career.length === 7 || d.career.length === 9))
       .sort((a,b)=>(b.career[0]-a.career[0]) || ((b.submittedAt||0)-(a.submittedAt||0)));
     const best = docs.reduce((m,d)=>Math.max(m, Number(d.renown)||0), 0);
     const wins = docs.filter(d=>d.victory);
@@ -421,7 +423,8 @@
       const c = v2[0].career.map(v=>Number(v)||0);
       html += '<table class="be-sheet"><tr><td colspan="2"><b>Career on the cart</b></td></tr>'+
         row('Sagas', c[0])+row('Kings slain', c[1])+row('Jarls toppled', c[2])+row('Enemies slain', c[3])+
-        row('Blood spilled', c[4]+' tiles')+row('Crew in Valhalla', c[5])+row('Days at sea', c[6])+'</table>';
+        row('Blood spilled', c[4]+' tiles')+row('Crew in Valhalla', c[5])+row('Days at sea', c[6])+
+        (c.length === 9 ? row('Halls burned', c[7])+row('Thralls taken', c[8]) : '')+'</table>';
     } else {
       html += '<p class="fine" style="font-size:11px;color:var(--dim)">Cart career totals come with codes from build 43 on.</p>';
     }
@@ -655,7 +658,7 @@
     confirmMsg.innerHTML = '<div class="msg ok">Submitting…</div>';
     const record = {
       game: QR_GAME_CODE,
-      formatVersion: pending.formatVersion === '2' ? '2' : '1',
+      formatVersion: (pending.formatVersion === '2' || pending.formatVersion === '3') ? pending.formatVersion : '1',
       initials: pending.initials,
       victory: pending.victory,
       renown: pending.renown,
@@ -671,7 +674,7 @@
       username: authedUser.username,
       approved: !!authedUser.approved,
     };
-    if(record.formatVersion === '2' && Array.isArray(pending.career)) record.career = pending.career.slice(0, 7);
+    if(record.formatVersion !== '1' && Array.isArray(pending.career)) record.career = pending.career.slice(0, record.formatVersion === '3' ? 9 : 7);
     try{
       const res = await writeScore(record);
       btn.disabled = false;

@@ -530,8 +530,8 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
     state(scores){
       const s = scores.filter(d=>d.game === 'BE');
       if(!s.length) return null;
-      const v2 = s.filter(d=>Array.isArray(d.career) && d.career.length === 7).sort((a,b)=>(b.career[0]-a.career[0]) || ((b.submittedAt||0)-(a.submittedAt||0)));
-      const c = v2.length ? v2[0].career.map(v=>Number(v)||0) : [0,0,0,0,0,0,0];
+      const v2 = s.filter(d=>Array.isArray(d.career) && (d.career.length === 7 || d.career.length === 9)).sort((a,b)=>(b.career[0]-a.career[0]) || ((b.submittedAt||0)-(a.submittedAt||0)));
+      const c = (v2.length ? v2[0].career.map(v=>Number(v)||0) : [0,0,0,0,0,0,0]).concat([0,0]).slice(0, 9);   // v3 adds halls burned, thralls taken
       const max = (f)=>Math.max(0, ...s.map(d=>Number(d[f])||0));
       const wins = s.filter(d=>d.victory);
       return { c: c, renown: max('renown'), jarls: max('jarls'), gods: max('gods'), blood: max('blood'), kills: max('kills'),
@@ -553,6 +553,11 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
       ['Blood','BLOOD EAGLE','10,000 blood tiles on the cart', true, c[4] >= 10000, c[4].toLocaleString()+' / 10,000'],
       ['Blood','HUNDRED SLAIN','100 enemies slain on the cart', false, c[3] >= 100, c[3]+' / 100'],
       ['Blood','THOUSAND SLAIN','1,000 enemies slain on the cart', true, c[3] >= 1000, c[3].toLocaleString()+' / 1,000'],
+      ['Raider','FIRST TORCH','burn a hall', false, c[7] >= 1],
+      ['Raider','ASHES AND CROWS','burn 10 halls on the cart', false, c[7] >= 10, c[7]+' / 10'],
+      ['Raider','SCOURGE OF THE FJORDS','burn 50 halls on the cart', true, c[7] >= 50, c[7]+' / 50'],
+      ['Raider','SLAVER','take 25 thralls on the cart', false, c[8] >= 25, c[8]+' / 25'],
+      ['Raider','THE WEEPING HOLD','take 200 thralls on the cart', true, c[8] >= 200, c[8]+' / 200'],
       ['Gods','FAVOURED','the favour of 3 gods in one saga', false, st.gods >= 3],
       ['Gods','ALL THE AESIR','the favour of all 6 gods in one saga', true, st.gods >= 6],
       ['Gods','VALHALLA\u2019S DOOR','send 10 crew to Valhalla', false, c[5] >= 10, c[5]+' / 10'],
