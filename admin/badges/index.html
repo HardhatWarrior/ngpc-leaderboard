@@ -148,11 +148,13 @@
         const earners = q ? r.earners.filter(e=>e.user.toLowerCase().indexOf(q) >= 0) : r.earners;
         if(q && !earners.length) return '';
         const pct = g.players ? Math.round(r.earners.length * 100 / g.players) : 0;
+        // 0 earners pale blue-grey, some violet, every player gold (as the badges page)
+        const pc = !r.earners.length ? 'var(--dim,#93a0c9)' : r.earners.length < g.players ? '#c58af0' : 'var(--gold)';
         const k = g.key+'|'+r.grp+'|'+r.name;
         return '<details class="b" data-k="'+esc(k)+'"'+((openB.has(k) || q) ? ' open' : '')+'><summary>'+
           '<span class="b-name">'+(r.grp ? '<span class="grp">'+esc(r.grp)+'</span>' : '')+esc(r.name)+(r.how ? '<small>'+esc(r.how)+'</small>' : '')+'</span>'+
-          '<span class="meter" title="'+pct+'% of '+g.players+' players"><i style="width:'+pct+'%"></i></span>'+
-          '<span class="b-count tnum'+(r.earners.length ? '' : ' zero')+'"><b>'+r.earners.length+'</b> / '+g.players+'</span></summary>'+
+          '<span class="meter" title="'+pct+'% of '+g.players+' players"><i style="width:'+pct+'%;background:'+pc+'"></i></span>'+
+          '<span class="b-count tnum'+(r.earners.length ? '' : ' zero')+'"><b style="color:'+pc+'">'+r.earners.length+'</b> / '+g.players+'</span></summary>'+
           '<div class="earners">'+(earners.length
             ? earners.map(e=>'<div class="e'+(q?' hl':'')+'"><a href="/achievements/?u='+encodeURIComponent(e.user.toLowerCase())+'&g='+encodeURIComponent(g.key)+'">'+esc(e.user)+'</a><span>'+esc(e.text)+'</span></div>').join('')
             : '<div class="none">Nobody yet.</div>')+'</div></details>';
