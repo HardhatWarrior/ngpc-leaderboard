@@ -766,7 +766,7 @@
     const sub = el('badges-sub'); if(!sub) return;
     try{
       if(!window.NGPC_BADGES){
-        await new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = '/achievements/badges.js?v=5'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+        await new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = '/achievements/badges.js?v=19'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       }
       const B = window.NGPC_BADGES;
       const snap = await NGPC_AUTH.db.collection('scores').where('uid','==',user.uid).where('approved','==',true).get();

@@ -2,6 +2,8 @@
    /admin/badges/ (every game, every player). load(ctx) -> {note, earned, list, html} or null. */
 (function(){
 "use strict";
+  // 0% pale blue-grey, 1-99% violet (gold's complement), 100% gold
+  function pctColor(v){ v = Number(v) || 0; return v <= 0 ? 'var(--dim,#93a0c9)' : v < 100 ? '#c58af0' : 'var(--gold,#e8c547)'; }
 const A = window.NGPC_AUTH;
 const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function loadScript(src){
@@ -24,8 +26,8 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
   // Completion head (% + "n of m badges" + bar), the same markup Nocturne's tab uses.
   function pctHead(got, total){
     const pct = total ? Math.round(got*100/total) : 0;
-    return { pct: pct, html: '<div class="g-head"><div class="g-pct px tnum">'+pct+'%</div><div class="g-sum"><div class="tnum">'+got+' of '+total+' badges</div>'+
-      '<div class="bar"><i style="width:'+pct+'%"></i></div></div></div>' };
+    return { pct: pct, html: '<div class="g-head"><div class="g-pct px tnum" style="color:'+pctColor(pct)+'">'+pct+'%</div><div class="g-sum"><div class="tnum">'+got+' of '+total+' badges</div>'+
+      '<div class="bar"><i style="width:'+pct+'%;background:'+pctColor(pct)+'"></i></div></div></div>' };
   }
   // ---- Games that offer badges. Adding one = one more entry here: load(ctx) returns null when the game
   // has nothing to show for this player at all (the tab is left out), else {note, earned, html}. ctx is
@@ -61,8 +63,8 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
         return { note: res.pct+'%', earned: res.badges > 0, list: res.list,
           recent: (entry && entry.submittedAt) ? { name: res.pct+'% COMPLETE', at: entry.submittedAt } : null, html:
           '<h2 class="g-title">'+esc(G.name)+'</h2>'+
-          '<div class="g-head"><div class="g-pct px tnum">'+res.pct+'%</div><div class="g-sum"><div class="tnum">'+res.badges+' of '+res.total+' badges'+(res.far && res.far.hid ? ' ('+res.far.hid+' remain in places not reached yet)' : '')+'</div>'+
-          '<div class="bar"><i style="width:'+res.pct+'%"></i></div><div style="color:var(--dim)">Furthest journey: '+esc(journey)+'</div></div></div>'+
+          '<div class="g-head"><div class="g-pct px tnum" style="color:'+pctColor(res.pct)+'">'+res.pct+'%</div><div class="g-sum"><div class="tnum">'+res.badges+' of '+res.total+' badges'+(res.far && res.far.hid ? ' ('+res.far.hid+' remain in places not reached yet)' : '')+'</div>'+
+          '<div class="bar"><i style="width:'+res.pct+'%;background:'+pctColor(res.pct)+'"></i></div><div style="color:var(--dim)">Furthest journey: '+esc(journey)+'</div></div></div>'+
           badgeGrid(res.list)+
           '<p class="fine">Worked out from '+esc(from)+'. Completion % is the weighted share of the badges earned; 100% needs every badge, including those in places the tale has not reached yet (they stay unnamed until it does). '+
           (ctx.self ? 'Others see these badges once you submit your tale to the COMPLETION BOARD on the '+link+'.' : '')+'</p>' };
