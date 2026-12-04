@@ -47,6 +47,9 @@
   .tab[aria-selected="true"]{ border-color:var(--gold); background:rgba(232,197,71,.08); }
   .tab .n{ font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--gold); }
   .tab .n.none{ color:var(--dim); }
+  .g-pct.none{ color:var(--dim); } .g-pct.part{ color:#c58af0; }
+  .g-pct.part + .g-sum .bar > i{ background:#c58af0; }
+  .tab .n.part{ color:#c58af0; }   /* between 0% and 100%: violet, gold's complement */
   /* a game's badges */
   .g-head{ display:flex; align-items:center; gap:16px; margin:2px 0 14px; }
   .g-pct{ font-size:clamp(22px,8vw,34px); color:var(--gold); flex:none; }
@@ -194,8 +197,9 @@
       cur = i;
       el('tabs').innerHTML = results.map((x,k)=>
         '<button type="button" class="tab" role="tab" aria-selected="'+(k===cur)+'" data-i="'+k+'">'+esc(x.p.name)+
-        ' <span class="n'+(x.r.earned?'':' none')+'">'+esc(x.r.note)+'</span></button>').join('');
+        ' <span class="n'+(!x.r.earned?' none':(pctOf(x)>0&&pctOf(x)<100?' part':''))+'">'+esc(x.r.note)+'</span></button>').join('');
       el('game-panel').innerHTML = results[cur].r.html;
+      el('game-panel').querySelectorAll('.g-pct').forEach(g=>{ const v = parseInt(g.textContent,10) || 0; g.classList.add(v <= 0 ? 'none' : v < 100 ? 'part' : 'full'); });
       el('game-panel').hidden = false;
       try{ const u = new URL(location.href); u.searchParams.set('g', results[cur].p.key); history.replaceState(null,'',u); }catch(e){}
     }
