@@ -474,15 +474,10 @@
     board.grid[startXY][startXY] = { shapeId: startShape, rotation: 0 };
     board.tiles.push({ shapeId: startShape, rotation: 0, x: startXY, y: startXY });
 
-    const draws = [];
-    if(riverEnabled){ for(const s of caBuildRiverDeck(riverSeedRaw)) draws.push(s); draws.push(CA_SHAPE_RIVER_LAKE); }
-    for(const s of caBuildBaseDeck(deckSeed)) draws.push(s);
-
     let streamPos = 0, placed = 0;
-    for(const shapeId of draws){
-      if(placed >= tileCount) break;
-      const n = caCountLegal(board, shapeId, dedupe);
-      if(n === 0) continue;
+    // One tile in hand: returns false when nothing could be placed (a desync), true otherwise.
+    // The move index is always counted over the WHOLE board (that is what the console logs).
+    const playTile = (shapeId, n)=>{
       let rot, x, y;
       if(n === 1){
         const only = caNthLegal(board, shapeId, 0, dedupe);
@@ -492,12 +487,59 @@
         const m = caBase45Decode(moveStream.slice(streamPos, streamPos+need));
         streamPos += need;
         const found = m===null ? null : caNthLegal(board, shapeId, m, dedupe);
-        if(!found) return { ok:false, error: 'Reconstruction desynced at tile '+(placed+1)+' of '+tileCount+' -- try re-scanning every code.' };
+        if(!found) return false;
         rot = found.rotation; x = found.x; y = found.y;
       }
       board.grid[y][x] = { shapeId, rotation: rot };
       board.tiles.push({ shapeId, rotation: rot, x, y });
       placed++;
+      return true;
+    };
+    const desync = ()=>({ ok:false, error: 'Reconstruction desynced at tile '+(placed+1)+' of '+tileCount+' -- try re-scanning every code.' });
+
+    // River phase, exactly as the console runs it (main.c find_river_frontier / advance_river /
+    // recompute_hand_stuck): each river tile may only go on the cell beyond the last placed tile's
+    // open river edge. If no rotation fits THERE it is discarded -- even when it would fit somewhere
+    // else on the board, which is why a whole-board "any legal spot?" test cannot be used here.
+    // After the 10 shuffled river tiles the lake is drawn; the river ends as soon as the tile just
+    // placed has no open river edge left.
+    if(riverEnabled){
+      const riverDeck = caBuildRiverDeck(riverSeedRaw);
+      const frontier = (t)=>{
+        const e = caTileEdges(t.shapeId, t.rotation);
+        for(let s=0; s<4; s++){   // N, E, S, W -- the console's side order
+          if(e[s] !== CA_V) continue;
+          let nx = t.x, ny = t.y;
+          if(s === CA_SIDE_N){ if(t.y === 0) continue; ny--; }
+          else if(s === CA_SIDE_S){ if(t.y+1 >= CA_BOARD_DIM) continue; ny++; }
+          else if(s === CA_SIDE_W){ if(t.x === 0) continue; nx--; }
+          else { if(t.x+1 >= CA_BOARD_DIM) continue; nx++; }
+          if(board.grid[ny][nx] === null) return { x: nx, y: ny };
+        }
+        return null;
+      };
+      let front = frontier(board.tiles[0]);
+      let idx = 0;
+      while(front && placed < tileCount){
+        const shapeId = idx < 10 ? riverDeck[idx] : CA_SHAPE_RIVER_LAKE;
+        let fits = false;
+        for(let r=0; r<4 && !fits; r++) fits = caCanPlace(board, caTileEdges(shapeId, r), front.x, front.y);
+        if(fits){
+          if(!playTile(shapeId, caCountLegal(board, shapeId, dedupe))) return desync();
+          front = frontier(board.tiles[board.tiles.length-1]);
+          if(!front) break;
+        } else if(idx >= 10){
+          break;   // the lake fits nowhere at the river's end: the river is over, play moves on to the base deck
+        }
+        idx++;
+      }
+    }
+
+    for(const shapeId of caBuildBaseDeck(deckSeed)){
+      if(placed >= tileCount) break;
+      const n = caCountLegal(board, shapeId, dedupe);
+      if(n === 0) continue;   // base deck: discarded only when it fits nowhere at all
+      if(!playTile(shapeId, n)) return desync();
     }
     if(placed < tileCount) return { ok:false, error: 'Only reconstructed '+placed+' of '+tileCount+' tiles -- a code may be missing. Try scanning again.' };
 
