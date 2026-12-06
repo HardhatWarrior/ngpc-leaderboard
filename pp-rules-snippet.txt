@@ -1,0 +1,23 @@
+    // GENERATED DRAFT by scaffold-game.js from gameSubmissions/zO7OG3m3yEfBOTzSXcOT -- review every bound below
+    // (widths are a plain "10^width - 1" guess; tighten or loosen per the developer's real spec)
+    // before pasting this into firestore.rules' own OR-chain, same as every other isXScore(). Any
+    // "TODO"/manual field noted in the generated pp/index.html parser also needs its own
+    // check added here by hand -- this generator only covers fixed-width fields.
+    function isPocketPoolScore(d) {
+      return d.game == 'PP'
+        && d.keys().hasOnly(['game', 'initials', 'formatVersion', 'resultFlag', 'game', 'time', 'fouls', 'balls', 'shots', 'checksum', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+        && d.initials is string && d.initials.matches('^[A-Z]{3}$')
+        && d.formatVersion is int && d.formatVersion >= 0 && d.formatVersion <= 9
+        && d.resultFlag is int && d.resultFlag >= 0 && d.resultFlag <= 9
+        && d.game is int && d.game >= 0 && d.game <= 9
+        && d.time is int && d.time >= 0 && d.time <= 99999
+        && d.fouls is int && d.fouls >= 0 && d.fouls <= 99
+        && d.balls is int && d.balls >= 0 && d.balls <= 99
+        && d.shots is int && d.shots >= 0 && d.shots <= 999
+        && d.checksum is string && d.checksum.matches('^[A-Z]{2}$')
+        && d.source is string && d.source in ['qr', 'capture']
+        && d.submittedAt is int
+        && d.submittedAt <= request.time.toMillis() + 300000
+        && d.submittedAt >= request.time.toMillis() - 300000
+        && hasValidIdentity(d);
+    }
