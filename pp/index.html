@@ -90,7 +90,15 @@
   .row.top1 .rank{ color:var(--accent); } .row.top1{ background:rgba(92,143,214,.10); }
   .initials{ font-family:"Press Start 2P",monospace; font-size:14px; letter-spacing:.06em; color:var(--cream); display:flex; align-items:center; gap:8px; }
   .row-avatar{ width:48px; height:48px; border-radius:4px; border:1px solid var(--border); image-rendering:pixelated; flex:none; }
-  .score-val{ font-family:"Press Start 2P",monospace; font-size:15px; color:var(--good); }
+  .score-val{ font-family:"Press Start 2P",monospace; font-size:15px; color:var(--good); text-align:right; }
+  .score-val small{ display:block; font-family:"IBM Plex Sans",sans-serif; font-size:9.5px; color:var(--dim); margin-top:3px; letter-spacing:.08em; }
+  .mode-toggle{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .mode-btn{ width:auto; background:transparent; border:1px solid var(--border); color:var(--dim); border-radius:8px; padding:8px 14px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .mode-btn:hover{ border-color:var(--accent2); }
+  .mode-btn.active{ border-color:var(--accent); color:var(--cream); background:rgba(92,143,214,.14); }
+  .res-badge{ display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:9px; font-weight:700; letter-spacing:.5px; padding:1px 5px; border-radius:3px; border:1px solid var(--border); color:var(--dim); vertical-align:middle; }
+  .res-badge.W{ color:var(--good); border-color:var(--good); }
+  .res-badge.L{ color:var(--danger); border-color:var(--danger); }
   .row-meta{ font-size:10.5px; color:var(--dim); grid-column:2; margin-top:2px; }
   .row-meta a{ color:var(--dim); text-decoration:underline; text-underline-offset:2px; }
   .row-meta a:hover{ color:var(--accent2); }
@@ -165,6 +173,7 @@
   <main>
     <section class="panel">
       <h2>Submit a score</h2>
+      <p class="hint">Clear a rack of 9-BALL, then scan the QR code the cartridge shows. Lower is better: the score is your clock, and every foul adds 10 seconds. 8-ball scores stay on the cartridge.</p>
       <div id="scan-signin-required">
         <button type="button" class="btn-primary" id="scan-signin-btn">Sign In</button>
       </div>
@@ -204,6 +213,10 @@
 
     <section class="panel">
       <h2>Leaderboard</h2>
+      <div class="mode-toggle">
+        <button type="button" class="mode-btn active" id="tab-solo" data-tab="solo">1 Player</button>
+        <button type="button" class="mode-btn" id="tab-match" data-tab="match">2 Player &amp; VS Link</button>
+      </div>
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
@@ -230,44 +243,46 @@
   const btnScan = el('btn-scan'), scanLive = el('scan-live'), scanFallback = el('scan-fallback');
   const scanVideo = el('scan-video'), scanFile = el('scan-file');
 
-  let db = null, pending = null, unsubscribeBoard = null;
+  const RESULT_NAMES = {'1':'1 Player run', W:'Match won', L:'Match lost'};
+  const tabButtons = [el('tab-solo'), el('tab-match')];
+  let activeTab = 'solo';
+  let db = null, pending = null, unsubscribeBoard = null, latestDocs = [];
 
+  // PP3IIIFGTTTTTNNBBSSSCC -- see PocketPool/src/game/bl_qr_payload.c. The checksum is two
+  // base-36 digits of (sum of the ASCII codes of the 20 chars before it) mod 1296; it is
+  // checked here and not stored.
+  function payloadChecksumOk(text){
+    let sum = 0;
+    for(let i=0;i<20;i++) sum += text.charCodeAt(i);
+    return sum % 1296 === parseInt(text.slice(20,22), 36);
+  }
   function parsePocketPoolPayload(text){
-    if(text.length !== 22) return {error:"That code is the wrong length — rescan with the whole code in frame."};
-    const formatVersionStr = text.slice(2,3);
-    if(!/^\d{1}$/.test(formatVersionStr)) return {error:"That code has an unreadable format version."};
-    const formatVersion = parseInt(formatVersionStr,10);
+    if(text.slice(0,2) !== QR_GAME_CODE) return {error:'Unknown game code "'+text.slice(0,2)+'".'};
+    if(text.length !== 22) return {error:"That code is the wrong length for a Pocket Pool score ("+text.length+" of 22 characters)."};
+    if(!/^[0-9A-Z]{22}$/.test(text)) return {error:"That code has characters that can't be in a Pocket Pool score."};
+    if(text[2] !== '3') return {error:'That code is a different format ("'+text[2]+'") than this page understands.'};
+    if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
     const initials = text.slice(3,6);
-    if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code's initials didn't look right."};
-    const resultFlagStr = text.slice(6,7);
-    if(!/^\d{1}$/.test(resultFlagStr)) return {error:"That code has an unreadable result flag."};
-    const resultFlag = parseInt(resultFlagStr,10);
-    const gameStr = text.slice(7,8);
-    if(!/^\d{1}$/.test(gameStr)) return {error:"That code has an unreadable game."};
-    const game = parseInt(gameStr,10);
-    const timeStr = text.slice(8,13);
-    if(!/^\d{5}$/.test(timeStr)) return {error:"That code has an unreadable time."};
-    const time = parseInt(timeStr,10);
-    const foulsStr = text.slice(13,15);
-    if(!/^\d{2}$/.test(foulsStr)) return {error:"That code has an unreadable fouls."};
-    const fouls = parseInt(foulsStr,10);
-    const ballsStr = text.slice(15,17);
-    if(!/^\d{2}$/.test(ballsStr)) return {error:"That code has an unreadable balls."};
-    const balls = parseInt(ballsStr,10);
-    const shotsStr = text.slice(17,20);
-    if(!/^\d{3}$/.test(shotsStr)) return {error:"That code has an unreadable shots."};
-    const shots = parseInt(shotsStr,10);
-    const checksum = text.slice(20,22);
-    if(!/^[A-Z]{2}$/.test(checksum)) return {error:"That code's checksum didn't look right."};
-    return { game:QR_GAME_CODE, formatVersion, initials, resultFlag, game, time, fouls, balls, shots, checksum };
+    if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code has unreadable initials."};
+    const result = text[6];
+    if(!(result in RESULT_NAMES)) return {error:"That code has an unrecognized result flag."};
+    if(text[7] !== 'N') return {error:"Only 9-ball runs go on this board."};
+    if(!/^\d{12}$/.test(text.slice(8,20))) return {error:"That code has unreadable numbers."};
+    const time = parseInt(text.slice(8,13), 10);
+    const fouls = parseInt(text.slice(13,15), 10);
+    const balls = parseInt(text.slice(15,17), 10);
+    const shots = parseInt(text.slice(17,20), 10);
+    if(time < 1 || time > 59999) return {error:"That code has an impossible time."};
+    if(balls > 9) return {error:"That code claims "+balls+" balls, but a rack has 9."};
+    if(shots < 1) return {error:"That code has no shots in it."};
+    if(time < fouls*100) return {error:"That code's time is shorter than its foul penalties."};
+    return { game:QR_GAME_CODE, formatVersion:'3', initials:initials, result:result, time:time, fouls:fouls, balls:balls, shots:shots };
   }
 
   function parsePayload(text){
-    text = (text||'').trim().toUpperCase();
-    if(text.length < 2) return {error:"That code is too short to be a valid score."};
-    const code = text.slice(0,2);
-    if(code === QR_GAME_CODE) return parsePocketPoolPayload(text);
-    return {error:'Unknown game code "'+code+'".'};
+    text = (text||'').trim();
+    if(!text) return {error:"That code is too short to be a valid score."};
+    return parsePocketPoolPayload(text.toUpperCase());
   }
 
   function lastPathSegment(text){
@@ -278,43 +293,62 @@
   function payloadFromEntry(){
     const raw = location.hash ? location.hash.slice(1) : lastPathSegment(location.pathname);
     const last = decodeURIComponent(lastPathSegment(raw));
-    if(last.length < 2) return null;
+    if(!last) return null;
     const result = parsePayload(last);
     return result.error ? null : result;
   }
 
   function fmtWhen(ts){ if(!ts) return ''; const d = new Date(ts); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
 
-  function formatDisplayValue(o){ return String(o.time).padStart(5,'0'); }
+  // tenths of a second -> M:SS.T
+  function fmtTime(t){
+    t = Number(t)||0;
+    const m = Math.floor(t/600), s = Math.floor((t%600)/10);
+    return m + ':' + String(s).padStart(2,'0') + '.' + (t%10);
+  }
+  function formatDisplayValue(o){ return fmtTime(o.time); }
 
   function renderScorecardHTML(data){
-    const rows = '<tr><td>Format Version</td><td class="tk-val tnum">'+data.formatVersion+'</td></tr>'+
-      '<tr><td>Result Flag</td><td class="tk-val tnum">'+data.resultFlag+'</td></tr>'+
-      '<tr><td>Game</td><td class="tk-val tnum">'+data.game+'</td></tr>'+
-      '<tr><td>Time</td><td class="tk-val tnum">'+data.time+'</td></tr>'+
-      '<tr><td>Fouls</td><td class="tk-val tnum">'+data.fouls+'</td></tr>'+
-      '<tr><td>Balls</td><td class="tk-val tnum">'+data.balls+'</td></tr>'+
-      '<tr><td>Shots</td><td class="tk-val tnum">'+data.shots+'</td></tr>'+
-      '<tr><td>Checksum</td><td class="tk-val tnum">'+data.checksum+'</td></tr>';
+    const fouls = Number(data.fouls)||0;
+    const rows = '<tr><td>'+escapeHtml(RESULT_NAMES[data.result]||'?')+'</td><td class="tk-val">9-ball</td></tr>'+
+      '<tr><td>Time</td><td class="tk-val tnum">'+fmtTime(data.time)+'</td></tr>'+
+      '<tr><td>Fouls</td><td class="tk-val tnum">'+fouls+(fouls ? ' (+'+(fouls*10)+' sec)' : '')+'</td></tr>'+
+      '<tr><td>Balls pocketed</td><td class="tk-val tnum">'+(Number(data.balls)||0)+'</td></tr>'+
+      '<tr><td>Shots</td><td class="tk-val tnum">'+(Number(data.shots)||0)+'</td></tr>';
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
-  async function renderBoard(docs){
-    if(!docs.length){ boardEl.innerHTML = '<div class="empty-state">No scores yet — be the first on the board.</div>'; return; }
+  // Fastest clock wins; ties: fewer fouls, then fewer shots, then the earlier submission.
+  function compareScores(a, b){
+    return (a.time - b.time) || ((a.fouls||0) - (b.fouls||0)) || ((a.shots||0) - (b.shots||0)) || ((a.submittedAt||0) - (b.submittedAt||0));
+  }
+
+  async function renderBoard(){
+    const docs = latestDocs
+      .filter(d=>{ const r = d.data().result; return activeTab === 'solo' ? r === '1' : (r === 'W' || r === 'L'); })
+      .sort((x,y)=>compareScores(x.data(), y.data()))
+      .slice(0, 25);
+    if(!docs.length){
+      boardEl.innerHTML = '<div class="empty-state">No '+(activeTab==='solo'?'1 player runs':'match results')+' yet &mdash; be the first on the board.</div>';
+      return;
+    }
     const uids = docs.map(d=>d.data().uid).filter(Boolean);
     const avatars = (window.NGPC_AUTH && uids.length) ? await NGPC_AUTH.fetchAvatars(uids) : {};
     boardEl.innerHTML = docs.map((d,i)=>{
       const data = d.data();
       const rank = i+1;
       const usernameLine = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
-      const meta = [fmtWhen(data.submittedAt), usernameLine].filter(Boolean).join(' · ');
+      const badge = activeTab === 'match' ? ('<span class="res-badge '+escapeHtml(data.result)+'">'+(data.result==='W'?'WIN':'LOSS')+'</span>') : '';
+      const fouls = Number(data.fouls)||0;
+      const stats = (Number(data.shots)||0)+' shots · '+fouls+(fouls===1?' foul':' fouls');
+      const meta = [fmtWhen(data.submittedAt), badge, stats, usernameLine].filter(Boolean).join(' · ');
       const hasAvatar = data.uid && avatars[data.uid];
       const avatarHtml = hasAvatar ? '<canvas class="row-avatar" data-avatar-row="'+i+'"></canvas>' : '';
       const rowHtml = '<div class="row'+(rank===1?' top1':'')+' has-detail" data-detail="d'+i+'">'+
         '<div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
         '<div><div class="initials">'+avatarHtml+escapeHtml(data.initials||'???')+'</div>'+
           '<div class="row-meta">'+meta+'</div></div>'+
-        '<div class="score-val tnum">'+(data.time!=null?String(data.time):'-')+'</div>'+
+        '<div class="score-val tnum">'+(Number.isFinite(data.time)?fmtTime(data.time):'-')+'</div>'+
       '</div>';
       const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'</div>';
       return rowHtml + detailHtml;
@@ -349,12 +383,21 @@
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
-    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).orderBy('time','asc').limit(10);
+    // Equality-only query (no composite index needed); ranking and the tab split happen client-side.
+    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).limit(500);
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ renderBoard(snap.docs); },
+      (snap)=>{ latestDocs = snap.docs; renderBoard(); },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
+
+  function setTab(tab){
+    if(activeTab === tab) return;
+    activeTab = tab;
+    tabButtons.forEach(btn=>btn.classList.toggle('active', btn.dataset.tab===tab));
+    renderBoard();
+  }
+  tabButtons.forEach(btn=>btn.addEventListener('click', ()=>setTab(btn.dataset.tab)));
 
   function initDb(){
     if(!firebase || !firebase.firestore){ boardStatusEl.innerHTML = '<div class="msg err">Firestore module not available</div>'; return; }
@@ -547,7 +590,9 @@
       btn.disabled = false;
       if(res.ok){
         el('success-text').textContent = (pending.initials||'') + ' — ' + formatDisplayValue(pending) + ' submitted to the leaderboard.';
+        const tab = pending.result === '1' ? 'solo' : 'match';
         pending = null;
+        setTab(tab);
         showStage('success');
       } else {
         confirmMsg.innerHTML = '<div class="msg err">Write failed: '+escapeHtml(res.error?.message || 'unknown')+'</div>';

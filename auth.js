@@ -752,6 +752,23 @@ window.NGPC_AUTH = (function(){
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
+  // POCKET POOL (pp/): 9-ball against the clock. time = tenths of a second with +10 s per
+  // foul already in it; lower is better. result '1' = 1 player run, W/L = a 2 player or VS LINK rack.
+  function ppClock(t){
+    t = Number(t)||0;
+    return Math.floor(t/600)+':'+String(Math.floor((t%600)/10)).padStart(2,'0')+'.'+(t%10);
+  }
+  function renderPocketPoolScorecardHTML(data){
+    const names = {'1':'1 Player run', W:'Match won', L:'Match lost'};
+    const fouls = Number(data.fouls)||0;
+    const rows = '<tr><td>'+escapeHtml(names[data.result]||'?')+'</td><td class="tk-val">9-ball</td></tr>'+
+      '<tr><td>Time</td><td class="tk-val tnum">'+ppClock(data.time)+'</td></tr>'+
+      '<tr><td>Fouls</td><td class="tk-val tnum">'+fouls+(fouls ? ' (+'+(fouls*10)+' sec)' : '')+'</td></tr>'+
+      '<tr><td>Balls pocketed</td><td class="tk-val tnum">'+(Number(data.balls)||0)+'</td></tr>'+
+      '<tr><td>Shots</td><td class="tk-val tnum">'+(Number(data.shots)||0)+'</td></tr>';
+    return '<table class="tk-sheet">'+rows+'</table>';
+  }
+
   function renderSudokuScorecardHTML(data){
     const rows = '<tr><td>Difficulty</td><td class="sd-val">'+escapeHtml(SD_DIFF_NAMES[data.difficulty]||'?')+'</td></tr>'+
       '<tr><td>Time</td><td class="sd-val tnum">'+formatSdTime(data.time)+'</td></tr>'+
@@ -920,6 +937,7 @@ window.NGPC_AUTH = (function(){
       case 'RD': return rdIsHero(data);
       case 'SB': return Array.isArray(data.rounds) && data.rounds.length > 0 && data.total !== undefined;
       case 'BE': return Number.isFinite(data.renown) && Number.isFinite(data.days);
+      case 'PP': return Number.isFinite(data.time) && Number.isFinite(data.shots);
       case 'TM': return Array.isArray(data.holes) && data.holes.length === 18 && data.total !== undefined;
       case 'OV':
         // Same "skip rather than crash" stance overrev/index.html's own board rendering takes on
@@ -943,6 +961,7 @@ window.NGPC_AUTH = (function(){
       case 'PERSIA': return renderPersiaScorecardHTML(data);
       case 'RD': return rdIsHero(data) ? renderRedDragonHeroHTML(data) : '';
       case 'SB': return renderShutTheBoxScorecardHTML(data);
+      case 'PP': return renderPocketPoolScorecardHTML(data);
       case 'BE': return renderBloodEagleScorecardHTML(data);
       case 'TM': return renderTurfMastersScorecardHTML(data);
       case 'OV':
@@ -981,6 +1000,11 @@ window.NGPC_AUTH = (function(){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
       const r = {'1':'solo', W:'won', L:'lost', D:'drew'}[data.result] || '';
       return [r, (Number(data.shut)||0)+' shut', sbClock(data.seconds)].filter(Boolean).join(' · ');
+    }
+    if(data.game==='PP'){
+      // Numbers + fixed words only -- callers put this into innerHTML unescaped.
+      const r = {'1':'1 player', W:'won', L:'lost'}[data.result] || '';
+      return [r, (Number(data.shots)||0)+' shots', (Number(data.fouls)||0)+' fouls'].filter(Boolean).join(' · ');
     }
     if(data.game==='BE'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
@@ -1038,6 +1062,8 @@ window.NGPC_AUTH = (function(){
     if(data.game === 'RD') return Number.isFinite(data.experience) ? (data.experience+' XP') : '-';
     // SHUT THE BOX ranks by `total` tiles left open, ascending -- no `score` field.
     if(data.game === 'SB') return Number.isFinite(data.total) ? (data.total+' LEFT') : '-';
+    // POCKET POOL ranks by `time` (tenths of a second, fouls included), ascending -- no `score` field.
+    if(data.game === 'PP') return Number.isFinite(data.time) ? ppClock(data.time) : '-';
     // BLOOD EAGLE ranks by `renown`, descending -- no `score` field.
     if(data.game === 'BE') return Number.isFinite(data.renown) ? (data.renown+' RENOWN') : '-';
     // NEO TURF MASTERS ranks by `total` strokes, ascending -- no `score` field.

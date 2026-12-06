@@ -939,6 +939,28 @@ service cloud.firestore {
           && hasValidIdentity(d);
       }
 
+      // POCKET POOL: the exact record pp/index.html's confirm handler writes. 9-ball only.
+      // time = clock in tenths of a second with +100 per foul already in it (lower is better);
+      // result '1' = 1 player run, W/L = a 2 player or VS LINK rack. The QR's checksum is
+      // verified client-side then dropped. Any number of docs per player.
+      // See PocketPool/GAME_SPEC.md.
+      function isPocketPoolScore(d) {
+        return d.game == 'PP'
+          && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'result', 'time', 'fouls', 'balls', 'shots', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.formatVersion is string && d.formatVersion == '3'
+          && d.initials is string && d.initials.matches('^[A-Z]{3}$')
+          && d.result is string && d.result in ['1', 'W', 'L']
+          && d.time is int && d.time >= 1 && d.time <= 59999
+          && d.fouls is int && d.fouls >= 0 && d.fouls <= 99 && d.time >= d.fouls * 100
+          && d.balls is int && d.balls >= 0 && d.balls <= 9
+          && d.shots is int && d.shots >= 1 && d.shots <= 999
+          && d.source is string && d.source in ['qr', 'capture']
+          && d.submittedAt is int
+          && d.submittedAt <= request.time.toMillis() + 300000
+          && d.submittedAt >= request.time.toMillis() - 300000
+          && hasValidIdentity(d);
+      }
+
       // SHUT THE BOX: the exact record sb/index.html's confirm handler writes. rounds = tiles
       // left open per round (0-45, 0 = shut the box), 5 of them for a solo series (result '1')
       // or 3 for a match (W/L/D); total must equal their sum; lower is better. shut (boxes shut)
@@ -1203,6 +1225,7 @@ service cloud.firestore {
       // '_', so every other game's add() is unaffected.
       allow create: if (((request.resource.data.game == 'BATMAN' && isBatmanScore(request.resource.data)) && ((request.resource.data.kind == 'overall' && scoreId == 'BATMAN_' + request.auth.uid) || (request.resource.data.kind == 'stage' && scoreId == 'BATMAN_' + request.auth.uid + '_' + string(request.resource.data.stage)))) || (request.resource.data.game == 'BW' && isBowlingScore(request.resource.data)) || (request.resource.data.game == 'TT' && isTetrisScore(request.resource.data)) || (request.resource.data.game == 'YZ' && isYahtzeeScore(request.resource.data)) || (request.resource.data.game == 'FK' && isFarkleScore(request.resource.data)) || (request.resource.data.game == '2K' && is2048Score(request.resource.data)) || (request.resource.data.game == 'OV' && isOverRevScore(request.resource.data)) || (request.resource.data.game == 'GD' && isGardeniaScore(request.resource.data)) || (request.resource.data.game == 'SD' && isSudokuScore(request.resource.data)) || (request.resource.data.game == 'XN' && isXenon2Score(request.resource.data)) || (request.resource.data.game == 'BK' && isBreakoutScore(request.resource.data)) || (request.resource.data.game == 'MS' && isMinesweeperScore(request.resource.data)) || (request.resource.data.game == 'DDMR' && isDonTDieMrRobotScore(request.resource.data)) || (request.resource.data.game == 'RVNG' && isFruityPalsRevengeScore(request.resource.data)) || (request.resource.data.game == 'HGS' && isHoratioGoesSnowboardingScore(request.resource.data)) || (request.resource.data.game == 'FU' && isFurryScore(request.resource.data)) || (request.resource.data.game == 'CA' && isCarcassonneScore(request.resource.data))
           || (request.resource.data.game == 'SB' && isShutTheBoxScore(request.resource.data))
+          || (request.resource.data.game == 'PP' && isPocketPoolScore(request.resource.data))
           || (request.resource.data.game == 'BE' && isBloodEagleScore(request.resource.data))
           || (request.resource.data.game == 'CB' && isClassicBoardGamesScore(request.resource.data))
           || (request.resource.data.game == 'TM' && isTurfMastersScore(request.resource.data))
