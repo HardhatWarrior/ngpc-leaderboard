@@ -229,10 +229,8 @@
       <h2>Leaderboard</h2>
       <p class="hint">Tap a round for its scorecard and replay.</p>
       <div class="mode-toggle">
-        <button type="button" class="mode-btn active" data-tab="C18">Classic &middot; 18</button>
-        <button type="button" class="mode-btn" data-tab="C9">Classic &middot; 9</button>
-        <button type="button" class="mode-btn" data-tab="F18">Fun Park &middot; 18</button>
-        <button type="button" class="mode-btn" data-tab="F9">Fun Park &middot; 9</button>
+        <button type="button" class="mode-btn active" data-tab="C18">Classic</button>
+        <button type="button" class="mode-btn" data-tab="F18">Fun Park</button>
       </div>
       <div id="board-status"></div>
       <div id="board"></div>
@@ -296,7 +294,7 @@
     const aces = parseInt(text.slice(14,16), 10);
     const strokes = text.slice(16,34);
     const log = text.slice(34,-2);
-    if(holes !== 9 && holes !== 18) return {error:"That code isn't a 9 or 18 hole round."};
+    if(holes !== 18) return {error:"Only full 18 hole rounds are ranked."};
     let sum = 0, ones = 0;
     for(let h=0;h<18;h++){
       const s = strokes.charCodeAt(h) - 48;

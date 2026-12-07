@@ -975,7 +975,7 @@ service cloud.firestore {
           && d.result is string && d.result in ['1', 'W', 'L', 'D']
           && d.course is string && d.course in ['C', 'F']
           && d.pins is string && d.pins in ['A', 'B', 'C']
-          && d.holes is int && d.holes in [9, 18]
+          && d.holes is int && d.holes == 18
           && d.total is int && d.total >= d.holes && d.total <= d.holes * 9
           && d.aces is int && d.aces >= 0 && d.aces <= d.holes
           && d.strokes is string && d.strokes.matches('^[0-9]{18}$')

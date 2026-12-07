@@ -769,7 +769,7 @@ window.NGPC_AUTH = (function(){
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
-  // MINI GOLF (mg/): strokes per hole on CLASSIC (C) or FUN PARK (F), 9 or 18 holes; lower is
+  // MINI GOLF (mg/): strokes per hole on CLASSIC (C) or FUN PARK (F), 18 holes; lower is
   // better. result '1' = 1 player round, W/L/D = a 2 player round. The replay lives on /mg/ only.
   const MG_COURSE_NAMES = {C:'CLASSIC', F:'FUN PARK'};
   const MG_PAR = {C:{9:22, 18:48}, F:{9:27, 18:56}};
