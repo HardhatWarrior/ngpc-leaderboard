@@ -961,6 +961,32 @@ service cloud.firestore {
           && hasValidIdentity(d);
       }
 
+      // MINI GOLF: the exact record mg/index.html's confirm handler writes. course C = CLASSIC,
+      // F = FUN PARK; pins A/B/C; holes 9 or 18; strokes = 18 digits (0 = hole not played);
+      // total 1-9 strokes a hole; lower is better. log = the shot log (base-36, 3 chars a shot,
+      // 6 on a windmill hole, empty when the round was too long for the code): the page replays
+      // it on the cart's own ball model, so it is kept whole. The QR's checksum is verified
+      // client-side then dropped. Any number of docs per player. See MiniGolf/GAME_SPEC.md.
+      function isMiniGolfScore(d) {
+        return d.game == 'MG'
+          && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'result', 'course', 'pins', 'holes', 'total', 'aces', 'strokes', 'log', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.formatVersion is string && d.formatVersion == '1'
+          && d.initials is string && d.initials.matches('^[A-Z]{3}$')
+          && d.result is string && d.result in ['1', 'W', 'L', 'D']
+          && d.course is string && d.course in ['C', 'F']
+          && d.pins is string && d.pins in ['A', 'B', 'C']
+          && d.holes is int && d.holes in [9, 18]
+          && d.total is int && d.total >= d.holes && d.total <= d.holes * 9
+          && d.aces is int && d.aces >= 0 && d.aces <= d.holes
+          && d.strokes is string && d.strokes.matches('^[0-9]{18}$')
+          && d.log is string && d.log.size() <= 416 && d.log.matches('^([0-9A-Z]{3})*$')
+          && d.source is string && d.source in ['qr', 'capture']
+          && d.submittedAt is int
+          && d.submittedAt <= request.time.toMillis() + 300000
+          && d.submittedAt >= request.time.toMillis() - 300000
+          && hasValidIdentity(d);
+      }
+
       // SHUT THE BOX: the exact record sb/index.html's confirm handler writes. rounds = tiles
       // left open per round (0-45, 0 = shut the box), 5 of them for a solo series (result '1')
       // or 3 for a match (W/L/D); total must equal their sum; lower is better. shut (boxes shut)
@@ -1226,6 +1252,7 @@ service cloud.firestore {
       allow create: if (((request.resource.data.game == 'BATMAN' && isBatmanScore(request.resource.data)) && ((request.resource.data.kind == 'overall' && scoreId == 'BATMAN_' + request.auth.uid) || (request.resource.data.kind == 'stage' && scoreId == 'BATMAN_' + request.auth.uid + '_' + string(request.resource.data.stage)))) || (request.resource.data.game == 'BW' && isBowlingScore(request.resource.data)) || (request.resource.data.game == 'TT' && isTetrisScore(request.resource.data)) || (request.resource.data.game == 'YZ' && isYahtzeeScore(request.resource.data)) || (request.resource.data.game == 'FK' && isFarkleScore(request.resource.data)) || (request.resource.data.game == '2K' && is2048Score(request.resource.data)) || (request.resource.data.game == 'OV' && isOverRevScore(request.resource.data)) || (request.resource.data.game == 'GD' && isGardeniaScore(request.resource.data)) || (request.resource.data.game == 'SD' && isSudokuScore(request.resource.data)) || (request.resource.data.game == 'XN' && isXenon2Score(request.resource.data)) || (request.resource.data.game == 'BK' && isBreakoutScore(request.resource.data)) || (request.resource.data.game == 'MS' && isMinesweeperScore(request.resource.data)) || (request.resource.data.game == 'DDMR' && isDonTDieMrRobotScore(request.resource.data)) || (request.resource.data.game == 'RVNG' && isFruityPalsRevengeScore(request.resource.data)) || (request.resource.data.game == 'HGS' && isHoratioGoesSnowboardingScore(request.resource.data)) || (request.resource.data.game == 'FU' && isFurryScore(request.resource.data)) || (request.resource.data.game == 'CA' && isCarcassonneScore(request.resource.data))
           || (request.resource.data.game == 'SB' && isShutTheBoxScore(request.resource.data))
           || (request.resource.data.game == 'PP' && isPocketPoolScore(request.resource.data))
+          || (request.resource.data.game == 'MG' && isMiniGolfScore(request.resource.data))
           || (request.resource.data.game == 'BE' && isBloodEagleScore(request.resource.data))
           || (request.resource.data.game == 'CB' && isClassicBoardGamesScore(request.resource.data))
           || (request.resource.data.game == 'TM' && isTurfMastersScore(request.resource.data))

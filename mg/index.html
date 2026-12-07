@@ -16,13 +16,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <style>
-  /* GENERATED DRAFT -- palette/layout copied verbatim from 2k/index.html's own template. Swap
-     --accent/--accent-ink for this game's own art if you want a distinct color, same as every
-     other game page here does. */
+  /* Hand-built page (the scaffold draft could not type the shot log). Layout shared with the
+     other game pages; the replay viewer's code and course data are in mg-replay.js, generated
+     by MiniGolf/tools/site/build.py. */
   :root{
     --navy:#10162a; --panel:#181f3a; --panel2:#212a4d; --border:#37426e;
-    --cream:#f4eedd; --dim:#93a0c9; --accent:#5c8fd6; --accent-ink:#0a1830;
-    --accent2:#5c8fd6; --good:#4fbf8b; --danger:#e5615a;
+    --cream:#f4eedd; --dim:#93a0c9; --accent:#5fc46a; --accent-ink:#06210c;
+    --accent2:#7ed489; --good:#4fbf8b; --danger:#e5615a;
   }
   *{ box-sizing:border-box; } html,body{ height:auto; }
   body{ margin:0; background:var(--navy); color:var(--cream); font-family:"IBM Plex Sans",system-ui,sans-serif; padding-inline:20px; padding-block:28px; display:flex; justify-content:center; }
@@ -87,15 +87,37 @@
   .row{ display:grid; grid-template-columns:34px 1fr auto; align-items:center; gap:12px; padding:10px 8px; border-radius:8px; }
   .row ~ .row{ border-top:1px solid var(--border); }
   .rank{ font-family:"Press Start 2P",monospace; font-size:11px; color:var(--dim); text-align:center; }
-  .row.top1 .rank{ color:var(--accent); } .row.top1{ background:rgba(92,143,214,.10); }
+  .row.top1 .rank{ color:var(--accent); } .row.top1{ background:rgba(95,196,106,.10); }
   .initials{ font-family:"Press Start 2P",monospace; font-size:14px; letter-spacing:.06em; color:var(--cream); display:flex; align-items:center; gap:8px; }
   .row-avatar{ width:48px; height:48px; border-radius:4px; border:1px solid var(--border); image-rendering:pixelated; flex:none; }
-  .score-val{ font-family:"Press Start 2P",monospace; font-size:15px; color:var(--good); }
+  .score-val{ font-family:"Press Start 2P",monospace; font-size:15px; color:var(--good); text-align:right; }
+  .score-val small{ display:block; font-family:"IBM Plex Sans",sans-serif; font-size:9.5px; color:var(--dim); margin-top:3px; letter-spacing:.08em; }
+  .mode-toggle{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .mode-btn{ width:auto; background:transparent; border:1px solid var(--border); color:var(--dim); border-radius:8px; padding:8px 14px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
+  .mode-btn:hover{ border-color:var(--accent2); }
+  .mode-btn.active{ border-color:var(--accent); color:var(--cream); background:rgba(95,196,106,.14); }
+  .res-badge{ display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:9px; font-weight:700; letter-spacing:.5px; padding:1px 5px; border-radius:3px; border:1px solid var(--border); color:var(--dim); vertical-align:middle; }
+  .res-badge.W{ color:var(--good); border-color:var(--good); }
+  .res-badge.L{ color:var(--danger); border-color:var(--danger); }
+  .mg-card{ width:100%; border-collapse:collapse; margin:8px 0; font-size:11.5px; font-family:"IBM Plex Mono",monospace; table-layout:fixed; }
+  .mg-card th{ text-align:left; font-weight:500; color:var(--dim); width:64px; padding:3px 6px; font-family:"IBM Plex Sans",sans-serif; }
+  .mg-card td{ text-align:center; padding:3px 2px; border:1px solid var(--border); color:var(--cream); }
+  .mg-card tr:first-child td, .mg-card tr:nth-child(2) td{ color:var(--dim); }
+  .mg-card td.ace{ background:rgba(95,196,106,.30); color:var(--cream); font-weight:600; }
+  .mg-card td.under{ color:var(--good); font-weight:600; }
+  .mg-card td.over{ color:var(--danger); }
+  .rp-box{ margin-top:12px; }
+  .rp-canvas{ display:block; width:100%; max-width:480px; height:auto; margin:0 auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--border); background:#0c1a10; }
+  .rp-status{ text-align:center; font-size:12px; color:var(--dim); margin:8px 0; min-height:1.4em; }
+  .rp-ctl{ display:flex; gap:12px; justify-content:center; align-items:center; flex-wrap:wrap; font-size:12px; color:var(--dim); }
+  .rp-ctl select{ font:inherit; font-size:12px; background:var(--panel2); color:var(--cream); border:1px solid var(--border); border-radius:6px; padding:6px 8px; max-width:190px; }
+  .rp-note{ font-size:12px; color:var(--dim); margin:10px 0 0; }
+  .row-detail{ cursor:default; }
   .row-meta{ font-size:10.5px; color:var(--dim); grid-column:2; margin-top:2px; }
   .row-meta a{ color:var(--dim); text-decoration:underline; text-underline-offset:2px; }
   .row-meta a:hover{ color:var(--accent2); }
   .empty-state{ color:var(--dim); font-size:13px; padding:18px 4px; text-align:center; }
-  .row.has-detail{ cursor:pointer; } .row.has-detail:hover{ background:rgba(92,143,214,.08); }
+  .row.has-detail{ cursor:pointer; } .row.has-detail:hover{ background:rgba(95,196,106,.08); }
   .row-detail{ padding:2px 8px 14px; }
   .tk-sheet{ width:100%; border-collapse:collapse; margin:14px 0; font-size:11.5px; }
   .tk-sheet td{ padding:3px 6px; border-bottom:1px solid var(--border); }
@@ -165,6 +187,7 @@
   <main>
     <section class="panel">
       <h2>Submit a score</h2>
+      <p class="hint">Finish a round, choose SUBMIT SCORE, then scan the QR code the cartridge shows. Fewest strokes wins. The code also carries every shot you played, so anyone can watch your round back from the board.</p>
       <div id="scan-signin-required">
         <button type="button" class="btn-primary" id="scan-signin-btn">Sign In</button>
       </div>
@@ -204,6 +227,13 @@
 
     <section class="panel">
       <h2>Leaderboard</h2>
+      <p class="hint">Tap a round for its scorecard and replay.</p>
+      <div class="mode-toggle">
+        <button type="button" class="mode-btn active" data-tab="C18">Classic &middot; 18</button>
+        <button type="button" class="mode-btn" data-tab="C9">Classic &middot; 9</button>
+        <button type="button" class="mode-btn" data-tab="F18">Fun Park &middot; 18</button>
+        <button type="button" class="mode-btn" data-tab="F9">Fun Park &middot; 9</button>
+      </div>
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
@@ -214,6 +244,7 @@
 </div>
 
 <script src="/auth.js"></script>
+<script src="/mg/mg-replay.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -230,52 +261,59 @@
   const btnScan = el('btn-scan'), scanLive = el('scan-live'), scanFallback = el('scan-fallback');
   const scanVideo = el('scan-video'), scanFile = el('scan-file');
 
-  let db = null, pending = null, unsubscribeBoard = null;
+  const RESULT_NAMES = {'1':'1 Player round', W:'2 Player: won', L:'2 Player: lost', D:'2 Player: drew'};
+  const COURSE_NAMES = {C:'CLASSIC', F:'FUN PARK'};
+  const COURSES = (window.MgReplay && MgReplay.data.courses) || null;
+  const tabButtons = Array.from(document.querySelectorAll('.mode-btn[data-tab]'));
+  let activeTab = 'C18';
+  let db = null, pending = null, unsubscribeBoard = null, latestDocs = [];
 
+  // MG1 III F C P HH TTT AA SSSSSSSSSSSSSSSSSS <shot log> CC -- see qr_build_text() in
+  // MiniGolf/src/main.c. F = 1/W/L/D, C = course C/F, P = pins A/B/C, 18 stroke digits
+  // (0 = hole not played), then the shot log (3 base-36 chars a shot, 6 on a windmill hole;
+  // left out whole when the round was too long for the code). The checksum is two base-36
+  // digits of (sum of the ASCII codes of everything before it) mod 1296; checked here, not stored.
+  function payloadChecksumOk(text){
+    let sum = 0;
+    for(let i=0;i<text.length-2;i++) sum += text.charCodeAt(i);
+    return sum % 1296 === parseInt(text.slice(-2), 36);
+  }
   function parseMiniGolfPayload(text){
-    if(text.length !== 36) return {error:"That code is the wrong length — rescan with the whole code in frame."};
-    const formatVersionStr = text.slice(2,3);
-    if(!/^\d{1}$/.test(formatVersionStr)) return {error:"That code has an unreadable format version."};
-    const formatVersion = parseInt(formatVersionStr,10);
+    if(text.slice(0,2) !== QR_GAME_CODE) return {error:'Unknown game code "'+text.slice(0,2)+'".'};
+    if(text.length < 36 || text.length > 452) return {error:"That code is the wrong length for a Mini Golf round."};
+    if(!/^[0-9A-Z]+$/.test(text)) return {error:"That code has characters that can't be in a Mini Golf round."};
+    if(text[2] !== '1') return {error:'That code is a different format ("'+text[2]+'") than this page understands.'};
+    if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
     const initials = text.slice(3,6);
-    if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code's initials didn't look right."};
-    const resultFlagStr = text.slice(6,7);
-    if(!/^\d{1}$/.test(resultFlagStr)) return {error:"That code has an unreadable result flag."};
-    const resultFlag = parseInt(resultFlagStr,10);
-    const courseStr = text.slice(7,8);
-    if(!/^\d{1}$/.test(courseStr)) return {error:"That code has an unreadable course."};
-    const course = parseInt(courseStr,10);
-    const pinSetStr = text.slice(8,9);
-    if(!/^\d{1}$/.test(pinSetStr)) return {error:"That code has an unreadable pin set."};
-    const pinSet = parseInt(pinSetStr,10);
-    const holesPlayedStr = text.slice(9,11);
-    if(!/^\d{2}$/.test(holesPlayedStr)) return {error:"That code has an unreadable holes played."};
-    const holesPlayed = parseInt(holesPlayedStr,10);
-    const totalStr = text.slice(11,14);
-    if(!/^\d{3}$/.test(totalStr)) return {error:"That code has an unreadable total."};
-    const total = parseInt(totalStr,10);
-    const acesStr = text.slice(14,16);
-    if(!/^\d{2}$/.test(acesStr)) return {error:"That code has an unreadable aces."};
-    const aces = parseInt(acesStr,10);
-    const strokesPerHoleStr = text.slice(16,34);
-    if(!/^\d{18}$/.test(strokesPerHoleStr)) return {error:"That code has an unreadable strokes per hole."};
-    const strokesPerHole = parseInt(strokesPerHoleStr,10);
-    // TODO: "Shot log" has a non-fixed width ("per shot in play order: angle (0-1023) * 32 + power (0-31) as 3 digits; on a hole with a windmill 3 more digits = frames waited before the shot (0-4095). EMPTY when the whole log would pass 416 chars: the card still posts but cannot be replayed") -- scaffold-game.js couldn't
-    //   auto-slice this field. Add the real parsing here by hand (see this game's submission
-    //   in admin/index.html's All Submissions panel for the developer's own notes/example payloads).
-    const shotLog = null; // FIXME
-    const checksumStr = text.slice(34,36);
-    if(!/^\d{2}$/.test(checksumStr)) return {error:"That code has an unreadable checksum."};
-    const checksum = parseInt(checksumStr,10);
-    return { game:QR_GAME_CODE, formatVersion, initials, resultFlag, course, pinSet, holesPlayed, total, aces, strokesPerHole, shotLog, checksum };
+    if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code has unreadable initials."};
+    const result = text[6], course = text[7], pins = text[8];
+    if(!(result in RESULT_NAMES)) return {error:"That code has an unrecognized result flag."};
+    if(!(course in COURSE_NAMES)) return {error:"That code names a course this page doesn't know."};
+    if(!/^[ABC]$/.test(pins)) return {error:"That code has an unrecognized pin set."};
+    if(!/^\d{25}$/.test(text.slice(9,34))) return {error:"That code has unreadable numbers."};
+    const holes = parseInt(text.slice(9,11), 10);
+    const total = parseInt(text.slice(11,14), 10);
+    const aces = parseInt(text.slice(14,16), 10);
+    const strokes = text.slice(16,34);
+    const log = text.slice(34,-2);
+    if(holes !== 9 && holes !== 18) return {error:"That code isn't a 9 or 18 hole round."};
+    let sum = 0, ones = 0;
+    for(let h=0;h<18;h++){
+      const s = strokes.charCodeAt(h) - 48;
+      if(h < holes ? s < 1 : s !== 0) return {error:"That code's scorecard doesn't fit a "+holes+" hole round."};
+      sum += s; if(s === 1) ones++;
+    }
+    if(sum !== total) return {error:"That code's total doesn't match its scorecard."};
+    if(ones !== aces) return {error:"That code's hole-in-one count doesn't match its scorecard."};
+    if(log.length % 3) return {error:"That code's shot log is cut short — rescan it."};
+    return { game:QR_GAME_CODE, formatVersion:'1', initials:initials, result:result, course:course, pins:pins,
+             holes:holes, total:total, aces:aces, strokes:strokes, log:log };
   }
 
   function parsePayload(text){
-    text = (text||'').trim().toUpperCase();
-    if(text.length < 2) return {error:"That code is too short to be a valid score."};
-    const code = text.slice(0,2);
-    if(code === QR_GAME_CODE) return parseMiniGolfPayload(text);
-    return {error:'Unknown game code "'+code+'".'};
+    text = (text||'').trim();
+    if(!text) return {error:"That code is too short to be a valid score."};
+    return parseMiniGolfPayload(text.toUpperCase());
   }
 
   function lastPathSegment(text){
@@ -286,53 +324,98 @@
   function payloadFromEntry(){
     const raw = location.hash ? location.hash.slice(1) : lastPathSegment(location.pathname);
     const last = decodeURIComponent(lastPathSegment(raw));
-    if(last.length < 2) return null;
+    if(!last || last.toLowerCase() === GAME_SLUG) return null;
     const result = parsePayload(last);
     return result.error ? null : result;
   }
 
   function fmtWhen(ts){ if(!ts) return ''; const d = new Date(ts); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); }
 
-  function formatDisplayValue(o){ return String(o.total).padStart(3,'0'); }
+  function cardOf(o){ return String(o.strokes||'').slice(0, o.holes).split('').map(Number); }
+  function parOf(o){
+    if(!COURSES || !COURSES[o.course]) return null;
+    let p = 0;
+    for(let h=0;h<o.holes;h++) p += COURSES[o.course].holes[h].par;
+    return p;
+  }
+  function vsPar(o){
+    const p = parOf(o);
+    if(p === null) return '';
+    const d = o.total - p;
+    return d === 0 ? 'EVEN' : (d > 0 ? '+'+d : '\u2212'+(-d));
+  }
+  function formatDisplayValue(o){ return String(o.total); }
 
-  // TODO -- the submission's own "scorecard reconstruction" field asked for something this
-  // generator can't safely auto-implement from free text. The developer's exact request:
-  //   "Total must equal the sum of the 18 strokes-per-hole digits; Aces must equal the count of digits equal to 1; digits 10-18 must all be 0 when Holes played = 09 and none may be 0 otherwise. Reject on checksum mismatch. Replay check (when the log is present): reference implementation is `sim_test.exe replay` in MiniGolf/tools/sim_test.c; the page does the same with MiniGolf/tools/lab/sim.js (bit-exact with the cart) plus mg_sim_rest. Per hole, from the tee with the clock at 0: for each shot, on a windmill hole first run the logged number of frames (ball at rest: rest(); pushed by a blade: step() until it stops; pushed into water: back where it lay; in a pipe: 24 clock ticks, 56 for the loop), then shoot and step until it stops. Water on a shot = +1 stroke (not past 9) and the ball returns to where the shot started. A hole ends in the cup or at 9 strokes. Shots belong to a hole until its stroke digit is reached; if the digit is reached without the ball in the cup, a blade must push it in within 6000 frames. Accept only if every hole matches its digit and no log is left over."
-  // Implement it by hand (likely inside renderScorecardHTML and/or formatDisplayValue below),
-  // then delete this comment.
-
-  function renderScorecardHTML(data){
-    const rows = '<tr><td>Format Version</td><td class="tk-val tnum">'+data.formatVersion+'</td></tr>'+
-      '<tr><td>Result Flag</td><td class="tk-val tnum">'+data.resultFlag+'</td></tr>'+
-      '<tr><td>Course</td><td class="tk-val tnum">'+data.course+'</td></tr>'+
-      '<tr><td>Pin Set</td><td class="tk-val tnum">'+data.pinSet+'</td></tr>'+
-      '<tr><td>Holes Played</td><td class="tk-val tnum">'+data.holesPlayed+'</td></tr>'+
-      '<tr><td>Total</td><td class="tk-val tnum">'+data.total+'</td></tr>'+
-      '<tr><td>Aces</td><td class="tk-val tnum">'+data.aces+'</td></tr>'+
-      '<tr><td>Strokes Per Hole</td><td class="tk-val tnum">'+data.strokesPerHole+'</td></tr>'+
-      '<tr><td>Shot Log</td><td class="tk-val tnum">'+data.shotLog+'</td></tr>'+
-      '<tr><td>Checksum</td><td class="tk-val tnum">'+data.checksum+'</td></tr>';
-    return '<table class="tk-sheet">'+rows+'</table>';
+  // The shot log replayed on the cartridge's own ball model: 'ok' = it reproduces the card,
+  // 'bad' = it does not, 'none' = the code carries no log (a very long round).
+  const replayCache = new Map();
+  function replayState(o){
+    if(!o.log) return 'none';
+    if(!window.MgReplay) return 'unknown';
+    const key = [o.course, o.pins, o.holes, o.strokes, o.log].join('|');
+    if(!replayCache.has(key)){
+      let ok = false;
+      try{ ok = MgReplay.verify(o.course, o.pins, o.holes, cardOf(o), o.log).ok; }catch(e){ ok = false; }
+      replayCache.set(key, ok ? 'ok' : 'bad');
+    }
+    return replayCache.get(key);
   }
 
-  async function renderBoard(docs){
-    if(!docs.length){ boardEl.innerHTML = '<div class="empty-state">No scores yet — be the first on the board.</div>'; return; }
+  function renderScorecardHTML(data){
+    const card = cardOf(data), c = COURSES && COURSES[data.course];
+    let html = '<table class="tk-sheet">'+
+      '<tr><td>'+escapeHtml(RESULT_NAMES[data.result]||'?')+'</td><td class="tk-val">'+escapeHtml(COURSE_NAMES[data.course]||'?')+' · '+data.holes+' holes · pins '+escapeHtml(data.pins||'?')+'</td></tr>'+
+      '<tr><td>Total</td><td class="tk-val tnum">'+data.total+' ('+vsPar(data)+')</td></tr>'+
+      '<tr><td>Holes in one</td><td class="tk-val tnum">'+(Number(data.aces)||0)+'</td></tr></table>';
+    for(let from=0; from<data.holes; from+=9){
+      let hRow = '<tr><th>Hole</th>', pRow = '<tr><th>Par</th>', sRow = '<tr><th>Strokes</th>';
+      for(let h=from; h<from+9; h++){
+        const par = c ? c.holes[h].par : 0, s = card[h];
+        const cls = s === 1 ? 'ace' : (par && s < par ? 'under' : (par && s > par ? 'over' : ''));
+        hRow += '<td>'+(h+1)+'</td>'; pRow += '<td>'+(par||'-')+'</td>'; sRow += '<td class="'+cls+'">'+s+'</td>';
+      }
+      html += '<table class="mg-card tnum">'+hRow+'</tr>'+pRow+'</tr>'+sRow+'</tr></table>';
+    }
+    return html;
+  }
+
+  // Fewest strokes wins; ties: more holes in one, then the earlier submission.
+  function compareScores(a, b){
+    return (a.total - b.total) || ((b.aces||0) - (a.aces||0)) || ((a.submittedAt||0) - (b.submittedAt||0));
+  }
+
+  let shownDocs = [];
+  async function renderBoard(){
+    closeReplay();
+    const course = activeTab[0], holes = parseInt(activeTab.slice(1), 10);
+    const docs = latestDocs
+      .filter(d=>{ const x = d.data(); return x.course === course && x.holes === holes; })
+      .sort((x,y)=>compareScores(x.data(), y.data()))
+      .slice(0, 25);
+    shownDocs = docs;
+    if(!docs.length){
+      boardEl.innerHTML = '<div class="empty-state">No '+COURSE_NAMES[course]+' '+holes+' hole rounds yet &mdash; be the first on the board.</div>';
+      return;
+    }
     const uids = docs.map(d=>d.data().uid).filter(Boolean);
     const avatars = (window.NGPC_AUTH && uids.length) ? await NGPC_AUTH.fetchAvatars(uids) : {};
     boardEl.innerHTML = docs.map((d,i)=>{
       const data = d.data();
       const rank = i+1;
       const usernameLine = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
-      const meta = [fmtWhen(data.submittedAt), usernameLine].filter(Boolean).join(' · ');
+      const badge = data.result !== '1' ? ('<span class="res-badge '+escapeHtml(data.result)+'">'+({W:'WIN',L:'LOSS',D:'DRAW'}[data.result]||'')+'</span>') : '';
+      const aces = Number(data.aces)||0;
+      const stats = 'pins '+escapeHtml(data.pins||'?')+(aces ? ' · '+aces+(aces===1?' ace':' aces') : '');
+      const meta = [fmtWhen(data.submittedAt), badge, stats, '<span class="rp-slot" data-rp="'+i+'"></span>', usernameLine].filter(Boolean).join(' · ');
       const hasAvatar = data.uid && avatars[data.uid];
       const avatarHtml = hasAvatar ? '<canvas class="row-avatar" data-avatar-row="'+i+'"></canvas>' : '';
-      const rowHtml = '<div class="row'+(rank===1?' top1':'')+' has-detail" data-detail="d'+i+'">'+
+      const rowHtml = '<div class="row'+(rank===1?' top1':'')+' has-detail" data-detail="d'+i+'" data-i="'+i+'">'+
         '<div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
         '<div><div class="initials">'+avatarHtml+escapeHtml(data.initials||'???')+'</div>'+
           '<div class="row-meta">'+meta+'</div></div>'+
-        '<div class="score-val tnum">'+(data.total!=null?String(data.total):'-')+'</div>'+
+        '<div class="score-val tnum">'+(Number.isFinite(data.total)?data.total:'-')+'<small>'+vsPar(data)+'</small></div>'+
       '</div>';
-      const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'</div>';
+      const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'<div class="rp-host" id="rp'+i+'"></div></div>';
       return rowHtml + detailHtml;
     }).join('');
     docs.forEach((d,i)=>{
@@ -341,13 +424,69 @@
       const canvasEl = boardEl.querySelector('[data-avatar-row="'+i+'"]');
       if(canvasEl && window.NGPC_AUTH) NGPC_AUTH.renderAvatarToCanvas(canvasEl, avatars[data.uid], 48/NGPC_AUTH.AVATAR_SIZE);
     });
+    // Replays are checked one row at a time so the board shows at once.
+    let n = 0;
+    const tick = ()=>{
+      if(shownDocs !== docs || n >= docs.length) return;
+      const slot = boardEl.querySelector('[data-rp="'+n+'"]'), st = replayState(docs[n].data());
+      if(slot) slot.innerHTML = st === 'ok' ? '<span class="res-badge W">REPLAY \u2713</span>' : (st === 'bad' ? '<span class="res-badge">NO REPLAY</span>' : (st === 'none' ? '<span class="res-badge">CARD ONLY</span>' : ''));
+      n++; setTimeout(tick, 0);
+    };
+    setTimeout(tick, 0);
+  }
+
+  // ---- replay viewer: one at a time, inside the open row ----
+  let view = null, viewHost = null;
+  function closeReplay(){
+    if(view){ view.stop(); view = null; }
+    if(viewHost){ viewHost.innerHTML = ''; viewHost = null; }
+  }
+  function openReplay(host, data){
+    closeReplay();
+    const st = replayState(data);
+    if(st !== 'ok'){
+      host.innerHTML = '<p class="rp-note">'+(st === 'none' ? 'This round was too long for its code to carry the shot log, so there is no replay.'
+        : (st === 'bad' ? "This round's shot log doesn't reproduce its scorecard on the current courses (it may come from an older build), so there is no replay." : 'Replay is unavailable right now.'))+'</p>';
+      viewHost = host;
+      return;
+    }
+    viewHost = host;
+    const c = COURSES[data.course];
+    let opts = '';
+    for(let h=0;h<data.holes;h++) opts += '<option value="'+h+'">'+(h+1)+' '+escapeHtml(c.holes[h].name)+'</option>';
+    host.innerHTML = '<div class="rp-box"><canvas class="rp-canvas" width="160" height="136" aria-label="Replay of the round"></canvas>'+
+      '<div class="rp-status" aria-live="polite"></div>'+
+      '<div class="rp-ctl"><button type="button" class="mode-btn rp-play">Pause</button>'+
+      '<label>Hole <select class="rp-hole">'+opts+'</select></label>'+
+      '<label>Speed <select class="rp-speed"><option value="1">1x</option><option value="2" selected>2x</option><option value="4">4x</option><option value="8">8x</option></select></label></div></div>';
+    const statusEl = host.querySelector('.rp-status'), playBtn = host.querySelector('.rp-play'), holeSel = host.querySelector('.rp-hole'), speedSel = host.querySelector('.rp-speed');
+    const card = cardOf(data), args = {course:data.course, pins:data.pins, holes:data.holes, card:card, log:data.log};
+    view = MgReplay.makeView(host.querySelector('.rp-canvas'), (s)=>{
+      if(s.done){ statusEl.textContent = 'Round over: '+data.total+' strokes ('+vsPar(data)+').'; playBtn.textContent = 'Watch again'; return; }
+      holeSel.value = String(s.hole);
+      statusEl.textContent = 'Hole '+(s.hole+1)+' · '+c.holes[s.hole].name+' · par '+c.holes[s.hole].par+' · stroke '+s.strokes+' of '+card[s.hole]+(s.note ? ' · '+s.note : '');
+      playBtn.textContent = s.playing ? 'Pause' : 'Play';
+    });
+    view.setSpeed(2);
+    view.start(args, 0);
+    playBtn.addEventListener('click', ()=>{
+      if(playBtn.textContent === 'Watch again'){ view.start(args, 0); return; }
+      view.toggle();
+    });
+    holeSel.addEventListener('change', ()=>view.start(args, parseInt(holeSel.value, 10)));
+    speedSel.addEventListener('change', ()=>view.setSpeed(parseInt(speedSel.value, 10)));
   }
 
   boardEl.addEventListener('click', (e)=>{
+    if(e.target.closest('.row-detail') || e.target.closest('a')) return;
     const row = e.target.closest('.row.has-detail');
     if(!row) return;
-    const detailId = row.dataset.detail;
-    if(detailId) el(detailId).hidden = !el(detailId).hidden;
+    const detail = el(row.dataset.detail);
+    if(!detail) return;
+    detail.hidden = !detail.hidden;
+    if(detail.hidden){ if(viewHost && detail.contains(viewHost)) closeReplay(); return; }
+    const i = parseInt(row.dataset.i, 10);
+    if(shownDocs[i]) openReplay(detail.querySelector('.rp-host'), shownDocs[i].data());
   });
 
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -365,12 +504,21 @@
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
-    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).orderBy('total','asc').limit(10);
+    // Equality-only query (no composite index needed); ranking and the tab split happen client-side.
+    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).limit(500);
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ renderBoard(snap.docs); },
+      (snap)=>{ latestDocs = snap.docs; renderBoard(); },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
+
+  function setTab(tab){
+    if(activeTab === tab) return;
+    activeTab = tab;
+    tabButtons.forEach(btn=>btn.classList.toggle('active', btn.dataset.tab===tab));
+    renderBoard();
+  }
+  tabButtons.forEach(btn=>btn.addEventListener('click', ()=>setTab(btn.dataset.tab)));
 
   function initDb(){
     if(!firebase || !firebase.firestore){ boardStatusEl.innerHTML = '<div class="msg err">Firestore module not available</div>'; return; }
@@ -400,7 +548,12 @@
     el('confirm-initials').textContent = parsed.initials || '';
     el('confirm-score').textContent = formatDisplayValue(parsed);
     el('confirm-src').textContent = 'From a scanned QR code';
-    el('confirm-scorecard').innerHTML = renderScorecardHTML(parsed);
+    const st = replayState(parsed);
+    el('confirm-scorecard').innerHTML = renderScorecardHTML(parsed) + '<p class="rp-note">' +
+      (st === 'ok' ? 'Shot log checked: this round can be replayed from the board.'
+       : st === 'none' ? 'This round was too long for the code to carry its shot log. It posts without a replay.'
+       : st === 'bad' ? "The shot log doesn't reproduce this scorecard on the current courses (an older build?). It posts without a replay."
+       : '') + '</p>';
     confirmMsg.innerHTML = '';
     showStage('confirm');
   }
@@ -562,8 +715,10 @@
       const res = await writeScore(record);
       btn.disabled = false;
       if(res.ok){
-        el('success-text').textContent = (pending.initials||'') + ' — ' + formatDisplayValue(pending) + ' submitted to the leaderboard.';
+        el('success-text').textContent = (pending.initials||'') + ' — ' + formatDisplayValue(pending) + ' strokes submitted to the leaderboard.';
+        const tab = pending.course + pending.holes;
         pending = null;
+        setTab(tab);
         showStage('success');
       } else {
         confirmMsg.innerHTML = '<div class="msg err">Write failed: '+escapeHtml(res.error?.message || 'unknown')+'</div>';

@@ -769,6 +769,27 @@ window.NGPC_AUTH = (function(){
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
+  // MINI GOLF (mg/): strokes per hole on CLASSIC (C) or FUN PARK (F), 9 or 18 holes; lower is
+  // better. result '1' = 1 player round, W/L/D = a 2 player round. The replay lives on /mg/ only.
+  const MG_COURSE_NAMES = {C:'CLASSIC', F:'FUN PARK'};
+  const MG_PAR = {C:{9:22, 18:48}, F:{9:27, 18:56}};
+  function mgVsPar(data){
+    const par = (MG_PAR[data.course]||{})[data.holes];
+    if(!par) return '';
+    const d = (Number(data.total)||0) - par;
+    return d === 0 ? 'even' : (d > 0 ? '+'+d : '\u2212'+(-d));
+  }
+  function renderMiniGolfScorecardHTML(data){
+    const names = {'1':'1 Player round', W:'2 Player: won', L:'2 Player: lost', D:'2 Player: drew'};
+    const holes = Number(data.holes)||0;
+    const card = String(data.strokes||'').slice(0, holes).replace(/[^0-9]/g,'').split('').join(' ');
+    const rows = '<tr><td>'+escapeHtml(names[data.result]||'?')+'</td><td class="tk-val">'+escapeHtml(MG_COURSE_NAMES[data.course]||'?')+' · '+holes+' holes · pins '+escapeHtml(String(data.pins||'?'))+'</td></tr>'+
+      '<tr><td>Total</td><td class="tk-val tnum">'+(Number(data.total)||0)+' ('+mgVsPar(data)+')</td></tr>'+
+      '<tr><td>Holes in one</td><td class="tk-val tnum">'+(Number(data.aces)||0)+'</td></tr>'+
+      '<tr><td>Card</td><td class="tk-val tnum">'+card+'</td></tr>';
+    return '<table class="tk-sheet">'+rows+'</table>';
+  }
+
   function renderSudokuScorecardHTML(data){
     const rows = '<tr><td>Difficulty</td><td class="sd-val">'+escapeHtml(SD_DIFF_NAMES[data.difficulty]||'?')+'</td></tr>'+
       '<tr><td>Time</td><td class="sd-val tnum">'+formatSdTime(data.time)+'</td></tr>'+
@@ -938,6 +959,7 @@ window.NGPC_AUTH = (function(){
       case 'SB': return Array.isArray(data.rounds) && data.rounds.length > 0 && data.total !== undefined;
       case 'BE': return Number.isFinite(data.renown) && Number.isFinite(data.days);
       case 'PP': return Number.isFinite(data.time) && Number.isFinite(data.shots);
+      case 'MG': return Number.isFinite(data.total) && typeof data.strokes === 'string';
       case 'TM': return Array.isArray(data.holes) && data.holes.length === 18 && data.total !== undefined;
       case 'OV':
         // Same "skip rather than crash" stance overrev/index.html's own board rendering takes on
@@ -962,6 +984,7 @@ window.NGPC_AUTH = (function(){
       case 'RD': return rdIsHero(data) ? renderRedDragonHeroHTML(data) : '';
       case 'SB': return renderShutTheBoxScorecardHTML(data);
       case 'PP': return renderPocketPoolScorecardHTML(data);
+      case 'MG': return renderMiniGolfScorecardHTML(data);
       case 'BE': return renderBloodEagleScorecardHTML(data);
       case 'TM': return renderTurfMastersScorecardHTML(data);
       case 'OV':
@@ -1005,6 +1028,12 @@ window.NGPC_AUTH = (function(){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
       const r = {'1':'1 player', W:'won', L:'lost'}[data.result] || '';
       return [r, (Number(data.shots)||0)+' shots', (Number(data.fouls)||0)+' fouls'].filter(Boolean).join(' · ');
+    }
+    if(data.game==='MG'){
+      // Numbers + fixed words only -- callers put this into innerHTML unescaped.
+      const c = {C:'Classic', F:'Fun Park'}[data.course] || '';
+      const r = {W:'won', L:'lost', D:'drew'}[data.result] || '';
+      return [c, (Number(data.holes)||0)+' holes', mgVsPar(data), r].filter(Boolean).join(' · ');
     }
     if(data.game==='BE'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
@@ -1064,6 +1093,8 @@ window.NGPC_AUTH = (function(){
     if(data.game === 'SB') return Number.isFinite(data.total) ? (data.total+' LEFT') : '-';
     // POCKET POOL ranks by `time` (tenths of a second, fouls included), ascending -- no `score` field.
     if(data.game === 'PP') return Number.isFinite(data.time) ? ppClock(data.time) : '-';
+    // MINI GOLF ranks by `total` strokes, ascending -- no `score` field.
+    if(data.game === 'MG') return Number.isFinite(data.total) ? (data.total+' STROKES') : '-';
     // BLOOD EAGLE ranks by `renown`, descending -- no `score` field.
     if(data.game === 'BE') return Number.isFinite(data.renown) ? (data.renown+' RENOWN') : '-';
     // NEO TURF MASTERS ranks by `total` strokes, ascending -- no `score` field.
