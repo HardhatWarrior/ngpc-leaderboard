@@ -386,8 +386,22 @@
   async function renderBoard(){
     closeReplay();
     const course = activeTab[0], holes = parseInt(activeTab.slice(1), 10);
-    const docs = latestDocs
-      .filter(d=>{ const x = d.data(); return x.course === course && x.holes === holes; })
+    // The cart shows two codes for one round (scores only, and scores + shots). If a player posts
+    // both, show the round once: the copy that carries the shot log, else the earliest.
+    const seen = new Map();
+    latestDocs.forEach(d=>{
+      const x = d.data();
+      if(x.course !== course || x.holes !== holes) return;
+      const key = x.uid ? [x.uid, x.initials, x.result, x.pins, x.strokes].join('|') : d.id;
+      const old = seen.get(key);
+      if(!old){ seen.set(key, d); return; }
+      const o = old.data();
+      const xl = x.log ? 1 : 0, ol = o.log ? 1 : 0;
+      const xt = x.submittedAt && x.submittedAt.toMillis ? x.submittedAt.toMillis() : Infinity;
+      const ot = o.submittedAt && o.submittedAt.toMillis ? o.submittedAt.toMillis() : Infinity;
+      if(xl > ol || (xl === ol && xt < ot)) seen.set(key, d);
+    });
+    const docs = Array.from(seen.values())
       .sort((x,y)=>compareScores(x.data(), y.data()))
       .slice(0, 25);
     shownDocs = docs;
@@ -549,7 +563,7 @@
     const st = replayState(parsed);
     el('confirm-scorecard').innerHTML = renderScorecardHTML(parsed) + '<p class="rp-note">' +
       (st === 'ok' ? 'Shot log checked: this round can be replayed from the board.'
-       : st === 'none' ? 'This round was too long for the code to carry its shot log. It posts without a replay.'
+       : st === 'none' ? 'This code carries the scorecard only, so it posts without a replay. For a replay, press OPTION on the code screen and scan the larger code instead.'
        : st === 'bad' ? "The shot log doesn't reproduce this scorecard on the current courses (an older build?). It posts without a replay."
        : '') + '</p>';
     confirmMsg.innerHTML = '';
