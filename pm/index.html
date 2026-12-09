@@ -121,7 +121,7 @@
   #success-view p{ text-align:center; color:var(--dim); font-size:13px; }
   footer{ text-align:center; color:var(--dim); font-size:11px; padding-top:4px; }
   .board-tabs{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; }
-  .board-tab{ padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:transparent; color:inherit; font:inherit; font-size:11px; cursor:pointer; }
+  .board-tab{ width:auto; margin:0; padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:transparent; color:inherit; font:inherit; font-size:11px; cursor:pointer; }
   .board-tab.on{ background:var(--accent2, #e8c547); color:#111; border-color:transparent; font-weight:600; }
   .diff-tag{ display:inline-block; margin-left:6px; padding:1px 5px; border-radius:4px; font-family:"Press Start 2P",monospace; font-size:8px; vertical-align:middle; background:#c0392b; color:#fff; letter-spacing:.04em; }
   .career-badges{ margin-top:16px; }
@@ -222,6 +222,10 @@
 
     <section class="panel">
       <h2>Leaderboard</h2>
+      <div class="board-tabs" id="board-tabs">
+        <button type="button" class="board-tab on" data-board="pm">PAC-MAN</button>
+        <button type="button" class="board-tab" data-board="ms">MS. PAC-MAN</button>
+      </div>
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
@@ -270,6 +274,7 @@
 
   // PM2: + dots(4) + power pellets(3) + ghosts 200/400/800/1600 (3 each) + fruit (2 each, 8 kinds) after the level
   const PM_FRUIT = ['Cherry','Strawberry','Orange','Apple','Melon','Galaxian','Bell','Key'];
+  const MS_FRUIT = ['Pretzel','Pear','Banana'];
   function parsePacMan2Payload(text){
     if(text.length !== 53) return {error: text.length < 53 ? "That code is too short — rescan with the whole code in frame." : "That code is too long — rescan just the one code."};
     const initials = text.slice(3,6);
@@ -309,16 +314,23 @@
     return {error:'Unknown game code "'+code+'".'};
   }
 
-  function lastPathSegment(text){
-    const parts = String(text||'').split('/').filter(Boolean);
-    return parts.length ? parts[parts.length-1] : '';
+  function parsePacManEntry(text){
+    const parts = String(text || '').trim().toUpperCase().split('/').filter(Boolean);
+    const payload = parts.pop() || '';
+    const result = parsePayload(payload);
+    const extra = /^([0-9]{6})([0-9A-Z])$/.exec(parts.pop() || '');
+    if(result.error || !payload.startsWith('PM2') || !extra) return result;
+    const check = lbCheck(payload.slice(0,51) + extra[1]);
+    if(check[1] !== extra[2]) return {error:"The extra fruit counts didn't scan cleanly. Rescan the QR code."};
+    // Ms. Pac-Man: NGPC-DEV.COM/PM/<pretzel pear banana, 2 digits each><check>/PM2... -> her own board (PMS_<uid>)
+    result.game = 'PMS';
+    result.msFruit = extra[1].match(/../g).map(Number);
+    return result;
   }
 
   function payloadFromEntry(){
-    const raw = location.hash ? location.hash.slice(1) : lastPathSegment(location.pathname);
-    const last = decodeURIComponent(lastPathSegment(raw));
-    if(last.length < 2) return null;
-    const result = parsePayload(last);
+    const raw = location.hash ? location.hash.slice(1) : location.pathname;
+    const result = parsePacManEntry(decodeURIComponent(raw));
     return result.error ? null : result;
   }
 
@@ -327,11 +339,12 @@
   function formatDisplayValue(o){ return String(o.score); }
 
   function renderScorecardHTML(data){
-    if(data.game === 'PMC' && Array.isArray(data.ghosts) && data.plays) return careerScorecard(data) + viewCareerBtn(data);
+    if((data.game === 'PMC' || data.game === 'PMS') && Array.isArray(data.ghosts) && data.plays) return careerScorecard(data) + viewCareerBtn(data);
     if(typeof data.stats === 'string' && data.stats.length === 35){
       const st = pmStats(data.stats), g = st.ghosts, gt = g[0]+g[1]+g[2]+g[3];
-      const fr = st.fruit.map((v,i)=>v ? PM_FRUIT[i]+' ×'+v : '').filter(Boolean).join(', ') || 'none';
+      const fr = st.fruit.concat(data.msFruit || []).map((v,i)=>v ? PM_FRUIT.concat(MS_FRUIT)[i]+' ×'+v : '').filter(Boolean).join(', ') || 'none';
       return '<table class="tk-sheet"><tr><td>Score</td><td class="tk-val tnum">'+data.score+'</td></tr>'+
+        (data.game === 'PMS' ? '<tr><td>Game</td><td class="tk-val">Ms. Pac-Man</td></tr>' : '')+
         '<tr><td>Level reached</td><td class="tk-val tnum">'+data.level+'</td></tr>'+
         '<tr><td>Dots / power pellets</td><td class="tk-val tnum">'+st.dots+' / '+st.pellets+'</td></tr>'+
         '<tr><td>Ghosts eaten</td><td class="tk-val tnum">'+gt+(gt ? ' (200×'+g[0]+' 400×'+g[1]+' 800×'+g[2]+' 1600×'+g[3]+')' : '')+'</td></tr>'+
@@ -394,18 +407,27 @@
     if(!db) return;
     const qa = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).limit(1000);
     const qc = db.collection('scores').where('game','==','PMC').where('approved','==',true).limit(5000);
+    const qm = db.collection('scores').where('game','==','PMS').where('approved','==',true).limit(5000);
     const ua = qa.onSnapshot((snap)=>{ oldDocs = snap.docs; drawBoards(); drawCareer(); }, (err)=>{ boardStatusEl.textContent = friendlyDbError(err); });
     const uc = qc.onSnapshot((snap)=>{ careerDocs = snap.docs; drawBoards(); drawCareer(); }, (err)=>{ boardStatusEl.textContent = friendlyDbError(err); });
-    unsubscribeBoard = ()=>{ ua(); uc(); };
+    const um = qm.onSnapshot((snap)=>{ msDocs = snap.docs; drawBoards(); drawCareer(); }, (err)=>{ boardStatusEl.textContent = friendlyDbError(err); });
+    unsubscribeBoard = ()=>{ ua(); uc(); um(); };
   }
 
-  // ---- one career doc per player (PMC_<uid>): best score + totals over every PM2 code; older PM1 entries stay as they are
-  let careerDocs = [], oldDocs = [], careerUid = null;
+  // ---- one career doc per player and board: PMC_<uid> (Pac-Man, every PM2 code; older PM1 entries stay as they
+  // are) and PMS_<uid> (Ms. Pac-Man, PM2 codes carrying the extra pretzel/pear/banana segment)
+  let careerDocs = [], oldDocs = [], msDocs = [], careerUid = null, boardKind = 'pm';
   function myUid(){ return window.NGPC_AUTH && NGPC_AUTH.currentUser && NGPC_AUTH.currentUser.uid; }
-  function careerDoc(uid){ const d = careerDocs.find(x=>x.data().uid === uid); return d ? d.data() : null; }
+  function careerDoc(uid){ const d = (boardKind === 'ms' ? msDocs : careerDocs).find(x=>x.data().uid === uid); return d ? d.data() : null; }
   function onePerPlayer(rows){ const seen = new Set(); return rows.filter(r=>{ const k = r.uid || r.id; if(seen.has(k)) return false; seen.add(k); return true; }); }
+  function setBoard(kind){
+    boardKind = kind;
+    document.querySelectorAll('#board-tabs .board-tab').forEach(b=>b.classList.toggle('on', b.dataset.board === kind));
+    drawBoards(); drawCareer();
+  }
+  el('board-tabs').addEventListener('click', (e)=>{ const b = e.target.closest('.board-tab'); if(b) setBoard(b.dataset.board); });
   function drawBoards(){
-    const rows = careerDocs.concat(oldDocs).map(d=>Object.assign({ id:d.id }, d.data())).filter(x=>x.score > 0);
+    const rows = (boardKind === 'ms' ? msDocs : careerDocs.concat(oldDocs)).map(d=>Object.assign({ id:d.id }, d.data())).filter(x=>x.score > 0);
     rows.sort((a,b)=>b.score-a.score || (b.level||0)-(a.level||0) || (a.submittedAt||0)-(b.submittedAt||0));
     renderBoard(onePerPlayer(rows).slice(0,10));
   }
@@ -414,10 +436,11 @@
     if(old && Array.isArray(old.codes) && old.codes.indexOf(key) >= 0) return { dup:true };
     const o = old || {}, add = (a, b)=>a.map((v,i)=>v + (b[i]||0));
     const better = !old || sub.score > o.score;
-    return { dup:false, better: better, data: Object.assign({ game:'PMC', initials: sub.initials, score: better ? sub.score : o.score,
+    return { dup:false, better: better, data: Object.assign({ game: sub.game, initials: sub.initials, score: better ? sub.score : o.score,
       level: better ? sub.level : o.level, levelMax: Math.max(o.levelMax||0, sub.level), bestAt: better ? Date.now() : o.bestAt,
       plays: (o.plays||0) + 1, dots: (o.dots||0) + sub.dots, pellets: (o.pellets||0) + sub.pellets,
       ghosts: add(Array.isArray(o.ghosts) ? o.ghosts : [0,0,0,0], sub.ghosts), fruit: add(Array.isArray(o.fruit) ? o.fruit : [0,0,0,0,0,0,0,0], sub.fruit),
+      ...(sub.game === 'PMS' ? {msFruit: add(Array.isArray(o.msFruit) ? o.msFruit : [0,0,0], sub.msFruit)} : {}),
       codes: (Array.isArray(o.codes) ? o.codes : []).concat([key]).slice(-300) }, extra) };
   }
   function careerScorecard(d){
@@ -425,11 +448,12 @@
     return '<table class="tk-sheet"><tr><td>Best score</td><td class="tk-val tnum">'+d.score+' (level '+d.level+')</td></tr>'+
       '<tr><td>Games recorded</td><td class="tk-val tnum">'+d.plays+'</td></tr>'+
       '<tr><td>Ghosts eaten (all games)</td><td class="tk-val tnum">'+gt+'</td></tr>'+
-      '<tr><td>Fruit eaten (all games)</td><td class="tk-val tnum">'+d.fruit.reduce((a,b)=>a+b,0)+'</td></tr></table>';
+      '<tr><td>Fruit eaten (all games)</td><td class="tk-val tnum">'+d.fruit.concat(d.msFruit || []).reduce((a,b)=>a+b,0)+'</td></tr></table>';
   }
   function careerStats(c){
     const g = c.ghosts, gt = g.reduce((a,b)=>a+b,0);
-    const fr = PM_FRUIT.map((n,i)=>'<tr><td>'+n+'</td><td class="tk-val tnum">'+(c.fruit[i]||0)+'</td></tr>').join('');
+    const counts = c.fruit.concat(c.msFruit || []);
+    const fr = PM_FRUIT.concat(c.msFruit ? MS_FRUIT : []).map((n,i)=>'<tr><td>'+n+'</td><td class="tk-val tnum">'+(counts[i]||0)+'</td></tr>').join('');
     return '<table class="tk-sheet">'+
       '<tr><td>Best score</td><td class="tk-val tnum">'+c.score+' (level '+c.level+')</td></tr>'+
       '<tr><td>Highest level reached</td><td class="tk-val tnum">'+(c.levelMax||c.level)+'</td></tr>'+
@@ -445,11 +469,12 @@
     const viewingOther = !!(careerUid && careerUid !== me);
     el('career-back').hidden = !viewingOther || !me;
     const c = uid ? careerDoc(uid) : null;
-    el('career-title').textContent = viewingOther ? ((c && c.username ? '@'+c.username.toUpperCase() : 'Player') + '’s Career') : 'My Career';
+    el('career-title').textContent = (viewingOther ? ((c && c.username ? '@'+c.username.toUpperCase() : 'Player') + '’s Career') : 'My Career') + (boardKind === 'ms' ? ' — Ms. Pac-Man' : '');
     if(!uid){ out.innerHTML = '<div class="empty-state">Sign in to see your career stats.</div>'; return; }
     const token = ++careerBadgeToken;
-    out.innerHTML = (c ? careerStats(c) : '<div class="empty-state">'+(viewingOther ? 'No codes from the current patch for this player yet.' : 'No codes from the current patch yet. Re-patch, then scan the QR after a game.')+'</div>')+
+    out.innerHTML = (c ? careerStats(c) : '<div class="empty-state">'+(boardKind === 'ms' ? (viewingOther ? 'No Ms. Pac-Man codes for this player yet.' : 'No Ms. Pac-Man codes yet. Scan the QR after a Ms. Pac-Man game.') : viewingOther ? 'No codes from the current patch for this player yet.' : 'No codes from the current patch yet. Re-patch, then scan the QR after a game.')+'</div>')+
       '<div class="career-badges" id="career-badges"></div>';
+    if(boardKind === 'ms') return;     // badges are Pac-Man's (PMC / PM) only
     const P = window.NGPC_BADGES && NGPC_BADGES.PROVIDERS.find(p=>p.key === 'pm');
     if(!P) return;
     const scores = careerDocs.concat(oldDocs).map(d=>d.data()).filter(d=>d.uid === uid);
@@ -500,7 +525,7 @@
 
   function handleScanResult(text){
     formMsg.innerHTML = '';
-    const result = parsePayload(lastPathSegment(text));
+    const result = parsePacManEntry(text);
     if(result.error){ formMsg.innerHTML = '<div class="msg err">'+escapeHtml(result.error)+'</div>'; return; }
     resetScanUI();
     openConfirm(result);
@@ -644,10 +669,10 @@
     const btn = el('btn-confirm');
     btn.disabled = true;
     confirmMsg.innerHTML = '<div class="msg ok">Submitting…</div>';
-    if(pending.game === 'PMC'){
+    if(pending.game === 'PMC' || pending.game === 'PMS'){
       const sub = pending;
       try{
-        const id = 'PMC_' + authedUser.uid;
+        const id = sub.game + '_' + authedUser.uid;
         const snap = await db.collection('scores').doc(id).get().catch(()=>null);
         const prev = snap && snap.exists ? snap.data() : null;
         const m = pmMerge(prev, sub, { source: SUBMIT_SOURCE, submittedAt: Date.now(), uid: authedUser.uid, username: authedUser.username, approved: !!authedUser.approved });
@@ -655,7 +680,8 @@
         const res = await writeScore(m.data, id);
         btn.disabled = false;
         if(res.ok){
-          el('success-text').textContent = (sub.initials||'') + ' — ' + sub.score + ' recorded' + (m.better ? ' — new best!' : '.');
+          el('success-text').textContent = (sub.initials||'') + ' — ' + sub.score + ' recorded' + (sub.game === 'PMS' ? ' on the Ms. Pac-Man board' : '') + (m.better ? ' — new best!' : '.');
+          setBoard(sub.game === 'PMS' ? 'ms' : 'pm');
           if(pending === sub) pending = null;
           showStage('success');
         } else if(res.error && res.error.code === 'permission-denied'){

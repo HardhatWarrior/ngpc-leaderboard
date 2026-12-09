@@ -615,7 +615,7 @@
         GAME_LIVE[g.code] = g.devStatus !== 'coming-soon';
       });
       // Metal Slug mission-log docs (MS1M / MS2M) are the same games as MS1 / MS2
-      [['MS1M','MS1'],['MS2M','MS2'],['PL1C','PL1'],['PL2C','PL2'],['PMC','PM'],['CRC','CR'],['MDC','MD'],['PBC','PB'],['SNC','SN'],['DWC','DW'],['COC','CO']].forEach(([a,b])=>{ if(GAME_NAMES[b]){ GAME_NAMES[a] = GAME_NAMES[b]; GAME_LIVE[a] = GAME_LIVE[b]; } });
+      [['MS1M','MS1'],['MS2M','MS2'],['PL1C','PL1'],['PL2C','PL2'],['PMC','PM'],['CRC','CR'],['MDC','MD'],['PBC','PB'],['SNC','SN'],['DWC','DW'],['COC','CO']].forEach(([a,b])=>{ if(GAME_NAMES[b]){ GAME_NAMES[a] = GAME_NAMES[b]; GAME_LIVE[a] = GAME_LIVE[b]; } }); if(GAME_NAMES.PM){ GAME_NAMES.PMS = 'Ms. Pac-Man'; GAME_LIVE.PMS = GAME_LIVE.PM; }
       // The ticker (connectTicker(), below) subscribes independently and starts immediately at
       // load -- its first snapshot can easily arrive before this fetch resolves, rendering with
       // GAME_NAMES still empty (falls back to the raw code, e.g. "2K" instead of "2048"). Re-run
@@ -924,7 +924,10 @@
     // browser reuse a copy from its local disk cache (GitHub Pages serves max-age=600) -- without
     // it, testing multiple scans in a short window can silently replay stale code that doesn't
     // know about the hash-payload yet, and only a manual reload (which revalidates) fixes it.
-    location.href = '/' + slug.toLowerCase() + '/?v=' + Date.now() + '#' + payload;
+    // Ms. Pac-Man's QR has an extra segment before the PM2 payload (NGPC-DEV.COM/PM/<fruit counts+check>/PM2...):
+    // hand both to /pm/, whose parser tells the two boards apart by it.
+    const msExtra = code === 'PM' && /^[0-9]{6}[0-9A-Z]$/.test(dir) ? dir + '/' : '';
+    location.href = '/' + slug.toLowerCase() + '/?v=' + Date.now() + '#' + msExtra + payload;
   }
 
   function handleScanResult(text){
