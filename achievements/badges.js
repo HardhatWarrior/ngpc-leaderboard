@@ -436,6 +436,32 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
       ['Dots','DOT MUNCHER','10,000 dots eaten', false, (c.dots||0) >= 10000, (c.dots||0).toLocaleString()+' / 10,000 dots'],
     ]; }
   }));
+  // Ms. Pac-Man career (PMS_<uid>, the second board on /pm/): her seven fruit are cherry, strawberry, orange (fruit[0..2]),
+  // pretzel (msFruit[0]), apple (fruit[3]), pear and banana (msFruit[1..2]).
+  PROVIDERS.push(careerBadges('pms', 'Ms. Pac-Man', '/pm/', {
+    state(scores){
+      const c = scores.find(d=>d.game === 'PMS');
+      return c ? { c: c, top: c.score || 0, lvl: c.levelMax || c.level || 0 } : null;
+    },
+    list(st){ const c = st.c, g = c.ghosts || [0,0,0,0], f = c.fruit || [], m = c.msFruit || [0,0,0], gt = g.reduce((a,b)=>a+b,0);
+      const F = [['CHERRY', f[0]], ['STRAWBERRY', f[1]], ['ORANGE', f[2]], ['PRETZEL', m[0]], ['APPLE', f[3]], ['PEAR', m[1]], ['BANANA', m[2]]]
+        .map(([n, v])=>[n, v || 0]);
+      return [
+      ['Ghosts','FIRST BITE','eat a ghost', false, gt >= 1],
+      ['Ghosts','GHOSTBUSTER','100 ghosts eaten', false, gt >= 100, gt+' / 100 ghosts'],
+      ['Ghosts','FULL COMBO','a 1600-point ghost', false, g[3] >= 1],
+      ['Ghosts','COMBO KING','25 ghosts at 1600', true, g[3] >= 25, g[3]+' / 25 at 1600'],
+      ...F.map(([n, v], i)=>['Fruit', n, 'eat a '+n.toLowerCase(), i === 6, v >= 1, v+' eaten']),
+      ['Fruit','FRUIT BASKET','eat all 7 kinds of fruit', true, F.every(([, v])=>v >= 1)],
+      ['Score','10K','a score of 10,000 or more', false, st.top >= 10000, 'Best '+st.top.toLocaleString()],
+      ['Score','20K','a score of 20,000 or more', false, st.top >= 20000, 'Best '+st.top.toLocaleString()],
+      ['Score','30K','a score of 30,000 or more', true, st.top >= 30000, 'Best '+st.top.toLocaleString()],
+      ['Levels','LEVEL 5','reach level 5', false, st.lvl >= 5],
+      ['Levels','LEVEL 10','reach level 10', false, st.lvl >= 10],
+      ['Levels','LEVEL 21','reach level 21', true, st.lvl >= 21],
+      ['Dots','DOT MUNCHER','10,000 dots eaten', false, (c.dots||0) >= 10000, (c.dots||0).toLocaleString()+' / 10,000 dots'],
+    ]; }
+  }));
   PROVIDERS.push(careerBadges('pl1', 'Puzzle Link', '/pl1/', {
     state(scores){
       const c = scores.find(d=>d.game === 'PL1C');

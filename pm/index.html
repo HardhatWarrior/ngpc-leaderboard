@@ -244,7 +244,7 @@
 </div>
 
 <script src="/auth.js"></script>
-<script src="/achievements/badges.js?v=19"></script>
+<script src="/achievements/badges.js?v=20"></script>
 <script>
 (function(){
   "use strict";
@@ -474,10 +474,9 @@
     const token = ++careerBadgeToken;
     out.innerHTML = (c ? careerStats(c) : '<div class="empty-state">'+(boardKind === 'ms' ? (viewingOther ? 'No Ms. Pac-Man codes for this player yet.' : 'No Ms. Pac-Man codes yet. Scan the QR after a Ms. Pac-Man game.') : viewingOther ? 'No codes from the current patch for this player yet.' : 'No codes from the current patch yet. Re-patch, then scan the QR after a game.')+'</div>')+
       '<div class="career-badges" id="career-badges"></div>';
-    if(boardKind === 'ms') return;     // badges are Pac-Man's (PMC / PM) only
-    const P = window.NGPC_BADGES && NGPC_BADGES.PROVIDERS.find(p=>p.key === 'pm');
+    const P = window.NGPC_BADGES && NGPC_BADGES.PROVIDERS.find(p=>p.key === (boardKind === 'ms' ? 'pms' : 'pm'));
     if(!P) return;
-    const scores = careerDocs.concat(oldDocs).map(d=>d.data()).filter(d=>d.uid === uid);
+    const scores = (boardKind === 'ms' ? msDocs : careerDocs.concat(oldDocs)).map(d=>d.data()).filter(d=>d.uid === uid);
     let res = null; try{ res = await P.load({ uid: uid, self: uid === me, scores: scores }); }catch(e){}
     if(token !== careerBadgeToken) return;
     el('career-badges').innerHTML = res ? res.html.replace(/<h2 class="g-title">[\s\S]*?<\/h2>/, '<h2 class="g-title">Badges</h2>') : '';

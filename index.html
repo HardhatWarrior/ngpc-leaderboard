@@ -766,7 +766,7 @@
     const sub = el('badges-sub'); if(!sub) return;
     try{
       if(!window.NGPC_BADGES){
-        await new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = '/achievements/badges.js?v=19'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+        await new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = '/achievements/badges.js?v=20'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       }
       const B = window.NGPC_BADGES;
       const snap = await NGPC_AUTH.db.collection('scores').where('uid','==',user.uid).where('approved','==',true).get();
@@ -1153,7 +1153,9 @@
     if(!trackEl) return;
     // See GAME_LIVE's own comment -- a coming-soon game's test scores never show here, even
     // though the query itself has no way to filter by another collection's field.
-    const docs = allDocs.filter(d=>GAME_LIVE[d.data().game] === true);
+    // The query over-fetches (limit 40) so coming-soon test scores filtered out here can't thin
+    // the ticker; only the 10 newest live ones are shown.
+    const docs = allDocs.filter(d=>GAME_LIVE[d.data().game] === true).slice(0,10);
     if(!docs.length){
       trackEl.style.animation = 'none';
       trackEl.innerHTML = '<div id="ticker-empty">No submissions yet &mdash; scores will appear here as they come in.</div>';
@@ -1191,6 +1193,9 @@
     // Doubled so translateX(-50%) lands exactly back on an identical copy -- an invisible seam.
     trackEl.style.animation = '';
     trackEl.innerHTML = itemHtml + itemHtml;
+    // Constant ~60 px/s whatever the item count: a fixed 40s made a short list crawl.
+    const halfW = trackEl.scrollWidth / 2;
+    if(halfW > 0) trackEl.style.animationDuration = Math.max(8, halfW/60)+'s';
     docs.forEach((d,i)=>{
       const data = d.data();
       if(!data.uid || !avatars[data.uid]) return;
@@ -1207,7 +1212,7 @@
   function connectTicker(){
     const db = window.NGPC_AUTH ? NGPC_AUTH.db : null;
     if(!db) return;
-    db.collection('scores').where('approved','==',true).orderBy('submittedAt','desc').limit(10).onSnapshot(
+    db.collection('scores').where('approved','==',true).orderBy('submittedAt','desc').limit(40).onSnapshot(
       (snap)=>{ lastTickerDocs = snap.docs; renderTicker(snap.docs); },
       (err)=>{ /* ticker is decorative -- a live-query failure just leaves it as-is, no error UI */ }
     );
