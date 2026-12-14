@@ -71,6 +71,9 @@
   };
   const OLD_PATCHED = [0xE766818A, 0x419ED6F2, 0xA8E08F61, 0xB700CB68];   // _01: save in the 1 MB blocks (SAVE ERROR on 2 MB); _02: per-level score; _03: run total in game-used RAM
   const KNOWN = Object.values(VARIANTS).map(v=>v.crc).concat(OLD_PATCHED);
+  // the same dump with its save area (0xF8000-0xFFFFF) erased or holding a played save also counts; CRCs with that area blanked
+  const SAVE_AREA = [0xF8000, 0x100000], SRC_MASKED = 0xF20FF9F2, OUT_MASKED = 0x20BB1011;
+  const masked = (b)=>{ const m = b.slice(); m.fill(0xFF, SAVE_AREA[0], SAVE_AREA[1]); return m; };
   let lastFile = null;
   const st = document.getElementById('status'), dl = document.getElementById('dl');
   const T = new Uint32Array(256);
@@ -101,9 +104,10 @@
     let rom = new Uint8Array(await file.arrayBuffer());
     const crc = crc32(rom);
     const V = VARIANTS.lb;
-    if(crc === V.crc){ say('That ROM already has the latest leaderboard patch.', 'ok'); return; }
+    if(crc === V.crc || (rom.length === V.size && crc32(masked(rom)) === OUT_MASKED)){ say('That ROM already has the latest leaderboard patch.', 'ok'); return; }
     if(OLD_PATCHED.includes(crc)){ say('That ROM has an older leaderboard patch. Choose your clean dump to get the latest version.', 'bad'); return; }
-    if(rom.length !== SRC_SIZE || crc !== SRC_CRC){
+    const loose = rom.length === SRC_SIZE && crc !== SRC_CRC && crc32(masked(rom)) === SRC_MASKED;
+    if(!loose && (rom.length !== SRC_SIZE || crc !== SRC_CRC)){
       say('Not a clean Crush Roller (World) dump (size ' + rom.length + ', CRC32 ' + hex(crc) + '; expected ' + SRC_SIZE + ' / ' + hex(SRC_CRC) + '). Unzip it first, and make sure it is unmodified.', 'bad');
       return;
     }
@@ -114,8 +118,12 @@
       rom = applyIps(rom, new Uint8Array(await r.arrayBuffer()));
     }catch(e){ say('Patch failed: ' + e.message, 'bad'); return; }
     const out = crc32(rom);
-    if(out !== V.crc){ say('Patched ROM failed verification (CRC32 ' + hex(out) + '). The patch on the server may be newer than this page; reload and try again.', 'bad'); return; }
+    if(loose ? crc32(masked(rom)) !== OUT_MASKED : out !== V.crc){ say('Patched ROM failed verification (CRC32 ' + hex(out) + '). The patch on the server may be newer than this page; reload and try again.', 'bad'); return; }
     let name = V.name, carried = '';
+    if(loose && !saveBlk){   // a played save in the dump itself moves to where the patch keeps it
+      const blk = rom.slice(SAVE_SRC[0], SAVE_SRC[1]);
+      if(!blk.every(x => x === 0xFF) && crc32(blk) !== SAVE_FACTORY){ SAVE_DST.forEach(o=>rom.set(blk, o)); carried = ' The save in this dump is carried over.'; }
+    }
     if(saveBlk){ SAVE_DST.forEach(o=>rom.set(saveBlk, o)); name = name.replace(/\.ngc$/, ' (with save).ngc'); carried = ' Your save from ' + saveName + ' is carried over.'; }
     if(dl.href.startsWith('blob:')) URL.revokeObjectURL(dl.href);
     dl.href = URL.createObjectURL(new Blob([rom], {type:'application/octet-stream'}));
