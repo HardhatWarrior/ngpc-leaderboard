@@ -71,6 +71,15 @@
   };
   const OLD_PATCHED = [0xECA3BCFA, 0x9272753C, 0x2BFE54DB];   // _01: Time Attack only; _02: mission QR without the difficulty
   const KNOWN = Object.values(VARIANTS).map(v=>v.crc).concat(OLD_PATCHED);
+  // dumps of the same cart differ in the flash save blocks (erased, or holding a played save) and the chip's top 16 KB
+  // system block; those are ignored (SRC_MASKED / OUT_MASKED = CRC32 with them blanked). A trimmed dump is padded back.
+  const MASK = [[0x1FA000, 0x200000], [0x3FC000, 0x400000]], SRC_MASKED = 0x18E692A5, OUT_MASKED = 0x6C0D6334;
+  const masked = (b)=>{ const m = b.slice(); MASK.forEach(([s, e])=>{ if(s < m.length) m.fill(0xFF, s, Math.min(e, m.length)); }); return m; };
+  function normalize(b){
+    if(b.length < SRC_SIZE){ const n = new Uint8Array(SRC_SIZE).fill(0xFF); n.set(b); return n; }
+    if(b.length > SRC_SIZE){ const t = masked(b); for(let i = SRC_SIZE; i < t.length; i++) if(t[i] !== 0xFF) return null; return b.slice(0, SRC_SIZE); }
+    return b;
+  }
   let lastFile = null;
   const st = document.getElementById('status'), dl = document.getElementById('dl');
   const T = new Uint32Array(256);
@@ -101,9 +110,13 @@
     let rom = new Uint8Array(await file.arrayBuffer());
     const crc = crc32(rom);
     const V = VARIANTS.lb;
-    if(crc === V.crc){ say('That ROM already has the latest leaderboard patch.', 'ok'); return; }
+    const dump = rom;
+    if(crc === V.crc || (rom.length === V.size && crc32(masked(rom)) === OUT_MASKED)){ say('That ROM already has the latest leaderboard patch.', 'ok'); return; }
     if(OLD_PATCHED.includes(crc)){ say('That ROM has an older leaderboard patch. Choose your clean dump to get the latest version.', 'bad'); return; }
-    if(rom.length !== SRC_SIZE || crc !== SRC_CRC){
+    const norm = (rom.length !== SRC_SIZE || crc !== SRC_CRC) ? normalize(rom) : null;
+    const loose = !!norm && crc32(masked(norm)) === SRC_MASKED;
+    if(loose) rom = norm;
+    if(!loose && (rom.length !== SRC_SIZE || crc !== SRC_CRC)){
       say('Not a clean Metal Slug - 2nd Mission (World) dump (size ' + rom.length + ', CRC32 ' + hex(crc) + '; expected ' + SRC_SIZE + ' / ' + hex(SRC_CRC) + '). Unzip it first, and make sure it is unmodified.', 'bad');
       return;
     }
@@ -114,8 +127,12 @@
       rom = applyIps(rom, new Uint8Array(await r.arrayBuffer()));
     }catch(e){ say('Patch failed: ' + e.message, 'bad'); return; }
     const out = crc32(rom);
-    if(out !== V.crc){ say('Patched ROM failed verification (CRC32 ' + hex(out) + '). The patch on the server may be newer than this page; reload and try again.', 'bad'); return; }
+    if(loose ? crc32(masked(rom)) !== OUT_MASKED : out !== V.crc){ say('Patched ROM failed verification (CRC32 ' + hex(out) + '). The patch on the server may be newer than this page; reload and try again.', 'bad'); return; }
     let name = V.name, carried = '';
+    if(loose && !saveBlk && dump.length >= SAVE_SRC[1]){   // a played save in the dump itself goes where the patch keeps it
+      const blk = dump.slice(SAVE_SRC[0], SAVE_SRC[1]);
+      if(!blk.every(x => x === 0xFF) && crc32(blk) !== SAVE_FACTORY){ SAVE_DST.forEach(o=>rom.set(blk, o)); name = name.replace(/\.ngc$/, ' (with save).ngc'); carried = ' The save in this dump is carried over.'; }
+    }
     if(saveBlk){ SAVE_DST.forEach(o=>rom.set(saveBlk, o)); name = name.replace(/\.ngc$/, ' (with save).ngc'); carried = ' Your save from ' + saveName + ' is carried over.'; }
     if(dl.href.startsWith('blob:')) URL.revokeObjectURL(dl.href);
     dl.href = URL.createObjectURL(new Blob([rom], {type:'application/octet-stream'}));
