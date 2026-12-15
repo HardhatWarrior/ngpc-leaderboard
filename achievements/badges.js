@@ -462,6 +462,32 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
       ['Dots','DOT MUNCHER','10,000 dots eaten', false, (c.dots||0) >= 10000, (c.dots||0).toLocaleString()+' / 10,000 dots'],
     ]; }
   }));
+  // Jr. Pac-Man career (PMJ_<uid>, the third board on /pm/): junior = [toys, enlarged dots, energizers destroyed by toys].
+  PROVIDERS.push(careerBadges('pmj', 'Jr. Pac-Man', '/pm/', {
+    state(scores){
+      const c = scores.find(d=>d.game === 'PMJ');
+      return c ? { c: c, top: c.score || 0, lvl: c.levelMax || c.level || 0 } : null;
+    },
+    list(st){ const c = st.c, g = c.ghosts || [0,0,0,0], j = c.junior || [0,0,0], gt = g.reduce((a,b)=>a+b,0), dots = c.dots || 0;
+      return [
+      ['Ghosts','FIRST BITE','eat a ghost', false, gt >= 1],
+      ['Ghosts','GHOSTBUSTER','100 ghosts eaten', false, gt >= 100, gt+' / 100 ghosts'],
+      ['Ghosts','FULL COMBO','a 1600-point ghost', false, g[3] >= 1],
+      ['Ghosts','COMBO KING','25 ghosts at 1600', true, g[3] >= 25, g[3]+' / 25 at 1600'],
+      ['Toys','FIRST TOY','collect a toy', false, j[0] >= 1],
+      ['Toys','TOY BOX','collect 25 toys', false, j[0] >= 25, j[0]+' / 25 toys'],
+      ['Toys','TOY STORE','collect 100 toys', true, j[0] >= 100, j[0]+' / 100 toys'],
+      ['Toys','TOY TROUBLE','lose an energizer to a toy', false, j[2] >= 1],
+      ['Dots','BIG DOTS','eat 100 enlarged dots', false, j[1] >= 100, j[1]+' / 100 enlarged'],
+      ['Dots','DOT MUNCHER','10,000 dots eaten', false, dots >= 10000, dots.toLocaleString()+' / 10,000 dots'],
+      ['Score','10K','a score of 10,000 or more', false, st.top >= 10000, 'Best '+st.top.toLocaleString()],
+      ['Score','20K','a score of 20,000 or more', false, st.top >= 20000, 'Best '+st.top.toLocaleString()],
+      ['Score','30K','a score of 30,000 or more', true, st.top >= 30000, 'Best '+st.top.toLocaleString()],
+      ['Rounds','ROUND 3','reach round 3', false, st.lvl >= 3],
+      ['Rounds','ROUND 7','reach round 7 (every maze)', false, st.lvl >= 7],
+      ['Rounds','ROUND 14','reach round 14', true, st.lvl >= 14],
+    ]; }
+  }));
   PROVIDERS.push(careerBadges('pl1', 'Puzzle Link', '/pl1/', {
     state(scores){
       const c = scores.find(d=>d.game === 'PL1C');
