@@ -1277,7 +1277,7 @@ service cloud.firestore {
           || ((request.resource.data.game == 'PL1C' && isPuzzleLink1Career(request.resource.data)) && scoreId == 'PL1C_' + request.auth.uid)
           || ((request.resource.data.game == 'PMC' && isPacManCareer(request.resource.data)) && scoreId == 'PMC_' + request.auth.uid)
           || ((request.resource.data.game == 'PMS' && 'msFruit' in request.resource.data && isPacManCareer(request.resource.data)) && scoreId == 'PMS_' + request.auth.uid)
-          || ((request.resource.data.game == 'PMJ' && 'junior' in request.resource.data && isPacManCareer(request.resource.data)) && scoreId == 'PMJ_' + request.auth.uid)
+          || ((request.resource.data.game == 'PMJ' && 'junior' in request.resource.data && 'toys' in request.resource.data && isPacManCareer(request.resource.data)) && scoreId == 'PMJ_' + request.auth.uid)
           || ((request.resource.data.game == 'CRC' && isCrushRollerCareer(request.resource.data)) && scoreId == 'CRC_' + request.auth.uid)
           || ((request.resource.data.game == 'MDC' && isMagicalDropCareer(request.resource.data)) && scoreId == 'MDC_' + request.auth.uid)
           || ((request.resource.data.game == 'PBC' && isPuzzleBobbleCareer(request.resource.data)) && scoreId == 'PBC_' + request.auth.uid)
@@ -1419,7 +1419,7 @@ service cloud.firestore {
           && resource.data.uid == request.auth.uid
           && request.resource.data.game == resource.data.game
           && (resource.data.game != 'PMS' || 'msFruit' in request.resource.data)
-          && (resource.data.game != 'PMJ' || 'junior' in request.resource.data)
+          && (resource.data.game != 'PMJ' || ('junior' in request.resource.data && 'toys' in request.resource.data))
           && isPacManCareer(request.resource.data)
           && request.resource.data.score >= resource.data.score
           && request.resource.data.codes.size() >= resource.data.codes.size())
