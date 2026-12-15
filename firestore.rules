@@ -459,7 +459,7 @@ service cloud.firestore {
       // Pac-Man career: ONE doc per player and board (PMC_<uid> Pac-Man, PMS_<uid> Ms. Pac-Man, which adds msFruit): best score (+ its level), highest level, games, totals of dots,
       // pellets, ghosts [200,400,800,1600], fruit [8 kinds], the last 300 merged codes. Best + codes may only grow.
       function isPacManCareer(d) {
-        return d.keys().hasOnly(['game', 'initials', 'score', 'level', 'levelMax', 'bestAt', 'plays', 'dots', 'pellets', 'ghosts', 'fruit', 'msFruit', 'codes', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+        return d.keys().hasOnly(['game', 'initials', 'score', 'level', 'levelMax', 'bestAt', 'plays', 'dots', 'pellets', 'ghosts', 'fruit', 'msFruit', 'junior', 'codes', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           && d.level is int && d.level >= 1 && d.level <= 1295 && d.levelMax is int && d.levelMax >= d.level
           && d.bestAt is int && d.plays is int && d.plays >= 1
           && d.dots is int && d.dots >= 0 && d.pellets is int && d.pellets >= 0
@@ -468,6 +468,10 @@ service cloud.firestore {
             && d.msFruit[0] is int && d.msFruit[0] >= 0
             && d.msFruit[1] is int && d.msFruit[1] >= 0
             && d.msFruit[2] is int && d.msFruit[2] >= 0))
+          && (!('junior' in d) || (d.junior is list && d.junior.size() == 3
+            && d.junior[0] is int && d.junior[0] >= 0
+            && d.junior[1] is int && d.junior[1] >= 0
+            && d.junior[2] is int && d.junior[2] >= 0))
           && d.codes is list && d.codes.size() >= 1 && d.codes.size() <= 300
           && isRetailLbBase(d, 99999999);
       }
@@ -1272,6 +1276,7 @@ service cloud.firestore {
           || ((request.resource.data.game == 'PL1C' && isPuzzleLink1Career(request.resource.data)) && scoreId == 'PL1C_' + request.auth.uid)
           || ((request.resource.data.game == 'PMC' && isPacManCareer(request.resource.data)) && scoreId == 'PMC_' + request.auth.uid)
           || ((request.resource.data.game == 'PMS' && 'msFruit' in request.resource.data && isPacManCareer(request.resource.data)) && scoreId == 'PMS_' + request.auth.uid)
+          || ((request.resource.data.game == 'PMJ' && 'junior' in request.resource.data && isPacManCareer(request.resource.data)) && scoreId == 'PMJ_' + request.auth.uid)
           || ((request.resource.data.game == 'CRC' && isCrushRollerCareer(request.resource.data)) && scoreId == 'CRC_' + request.auth.uid)
           || ((request.resource.data.game == 'MDC' && isMagicalDropCareer(request.resource.data)) && scoreId == 'MDC_' + request.auth.uid)
           || ((request.resource.data.game == 'PBC' && isPuzzleBobbleCareer(request.resource.data)) && scoreId == 'PBC_' + request.auth.uid)
@@ -1304,6 +1309,7 @@ service cloud.firestore {
         && !(scoreId.matches('^PL2C_.*') && request.resource.data.game != 'PL2C')
         && !(scoreId.matches('^PMC_.*') && request.resource.data.game != 'PMC')
         && !(scoreId.matches('^PMS_.*') && request.resource.data.game != 'PMS')
+        && !(scoreId.matches('^PMJ_.*') && request.resource.data.game != 'PMJ')
         && !(scoreId.matches('^CRC_.*') && request.resource.data.game != 'CRC')
         && !(scoreId.matches('^MDC_.*') && request.resource.data.game != 'MDC')
         && !(scoreId.matches('^PBC_.*') && request.resource.data.game != 'PBC')
@@ -1405,13 +1411,14 @@ service cloud.firestore {
           && ((resource.data.game == 'PL1C' && isPuzzleLink1Career(request.resource.data))
             || (resource.data.game == 'PL2C' && isPuzzleLink2Career(request.resource.data)))
           && plCareerGrows(request.resource.data, resource.data))
-        // Eleventh branch: the Pac-Man careers (PMC_<uid>, PMS_<uid> Ms. Pac-Man): the best score and the code list may only grow.
+        // Eleventh branch: the Pac-Man careers (PMC_<uid>, PMS_<uid> Ms. Pac-Man, PMJ_<uid> Jr. Pac-Man): the best score and the code list may only grow.
         || (request.auth != null
-          && resource.data.game in ['PMC', 'PMS']
+          && resource.data.game in ['PMC', 'PMS', 'PMJ']
           && scoreId == resource.data.game + '_' + request.auth.uid
           && resource.data.uid == request.auth.uid
           && request.resource.data.game == resource.data.game
-          && (resource.data.game == 'PMC' || 'msFruit' in request.resource.data)
+          && (resource.data.game != 'PMS' || 'msFruit' in request.resource.data)
+          && (resource.data.game != 'PMJ' || 'junior' in request.resource.data)
           && isPacManCareer(request.resource.data)
           && request.resource.data.score >= resource.data.score
           && request.resource.data.codes.size() >= resource.data.codes.size())
