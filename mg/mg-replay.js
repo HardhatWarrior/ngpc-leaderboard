@@ -524,6 +524,23 @@
     var g = canvas.getContext('2d'), bg = document.createElement('canvas');
     var it = null, cur = null, raf = 0, speed = 1, acc = 0, last = 0, hold = 0, playing = false;
     var ox = 0, oy = 0, hole = 0, rows = null, sim = null, ball = null, strokes = 0, pinCh = 'O', mills = [], transit = 0, sunk = false, args = null, note = '';
+    // one frame for every hole: the largest in-play area of any hole, so nothing rescales
+    function inPlay(r) {
+      var x0 = 99, y0 = 99, x1 = -1, y1 = -1, x, y;
+      for (y = 0; y < r.length; y++) for (x = 0; x < r[0].length; x++) if (r[y].charAt(x) !== '#') {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(r[0].length - 1, x1 + 1); y1 = Math.min(r.length - 1, y1 + 1);
+      return { x: x0 * 8, y: y0 * 8, w: (x1 - x0 + 1) * 8, h: (y1 - y0 + 1) * 8 };
+    }
+    var FW = 0, FH = 0, crop = null;
+    (function () {
+      for (var k in DATA.courses) for (var i = 0; i < DATA.courses[k].holes.length; i++) {
+        var b = inPlay(DATA.courses[k].holes[i].rows);
+        if (b.w > FW) FW = b.w; if (b.h > FH) FH = b.h;
+      }
+      canvas.width = FW; canvas.height = FH;
+    })();
     function tell(extra) {
       var s = { hole: hole, strokes: strokes, playing: playing, note: note };
       if (extra) for (var k in extra) s[k] = extra[k];
@@ -532,14 +549,9 @@
     function setHole(v) {
       hole = v.h; rows = v.rows; sim = v.sim; ball = v.ball; strokes = 0; sunk = false; transit = 0; note = '';
       drawMap(bg, rows, pinCh);
-      // show only the part of the map that is in play (the 20 x 17 maps pad with wall rows)
-      var x0 = 99, y0 = 99, x1 = -1, y1 = -1, x, y;
-      for (y = 0; y < rows.length; y++) for (x = 0; x < rows[0].length; x++) if (rows[y].charAt(x) !== '#') {
-        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      }
-      x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(rows[0].length - 1, x1 + 1); y1 = Math.min(rows.length - 1, y1 + 1);
-      ox = x0 * 8; oy = y0 * 8;
-      canvas.width = (x1 - x0 + 1) * 8; canvas.height = (y1 - y0 + 1) * 8;
+      // show only the part of the map that is in play, centred in the fixed frame
+      crop = inPlay(rows);
+      ox = crop.x - ((FW - crop.w) >> 1); oy = crop.y - ((FH - crop.h) >> 1);
       mills = [];
       var f = sim.findCell('m'); if (f) mills.push([f[0] * 8 + 8, f[1] * 8 + 4 - 19, 0]);
       f = sim.findCell('M'); if (f) mills.push([f[0] * 8 + 8, f[1] * 8 + 4 - 19, 32]);
@@ -547,8 +559,10 @@
     function draw() {
       if (!rows) return;
       g.imageSmoothingEnabled = false;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#0c1a10'; g.fillRect(0, 0, FW, FH);
       g.setTransform(1, 0, 0, 1, -ox, -oy);
-      g.drawImage(bg, 0, 0);
+      g.drawImage(bg, crop.x, crop.y, crop.w, crop.h, crop.x, crop.y, crop.w, crop.h);
       var cup = sim.cup(), cx = cup.x / 64, cy = cup.y / 64, i, k;
       g.fillStyle = '#e8e8e8'; g.fillRect(Math.round(cx), Math.round(cy) - 9, 1, 9);      // flag
       g.fillStyle = '#e23a2e'; g.fillRect(Math.round(cx) + 1, Math.round(cy) - 9, 4, 3);

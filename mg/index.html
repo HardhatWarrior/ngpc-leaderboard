@@ -107,7 +107,7 @@
   .mg-card td.under{ color:var(--good); font-weight:600; }
   .mg-card td.over{ color:var(--danger); }
   .rp-box{ margin-top:12px; }
-  .rp-canvas{ display:block; width:100%; max-width:480px; height:auto; margin:0 auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--border); background:#0c1a10; }
+  .rp-canvas{ display:block; width:100%; max-width:640px; height:auto; margin:0 auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--border); background:#0c1a10; }
   .rp-status{ text-align:center; font-size:12px; color:var(--dim); margin:8px 0; min-height:1.4em; }
   .rp-ctl{ display:flex; gap:12px; justify-content:center; align-items:center; flex-wrap:wrap; font-size:12px; color:var(--dim); }
   .rp-ctl select{ font:inherit; font-size:12px; background:var(--panel2); color:var(--cream); border:1px solid var(--border); border-radius:6px; padding:6px 8px; max-width:190px; }
@@ -466,11 +466,11 @@
     const c = COURSES[data.course];
     let opts = '';
     for(let h=0;h<data.holes;h++) opts += '<option value="'+h+'">'+(h+1)+' '+escapeHtml(c.holes[h].name)+'</option>';
-    host.innerHTML = '<div class="rp-box"><canvas class="rp-canvas" width="160" height="136" aria-label="Replay of the round"></canvas>'+
+    host.innerHTML = '<div class="rp-box"><canvas class="rp-canvas" width="256" height="176" aria-label="Replay of the round"></canvas>'+
       '<div class="rp-status" aria-live="polite"></div>'+
       '<div class="rp-ctl"><button type="button" class="mode-btn rp-play">Pause</button>'+
       '<label>Hole <select class="rp-hole">'+opts+'</select></label>'+
-      '<label>Speed <select class="rp-speed"><option value="1">1x</option><option value="2" selected>2x</option><option value="4">4x</option><option value="8">8x</option></select></label></div></div>';
+      '<label>Speed <select class="rp-speed"><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></label></div></div>';
     const statusEl = host.querySelector('.rp-status'), playBtn = host.querySelector('.rp-play'), holeSel = host.querySelector('.rp-hole'), speedSel = host.querySelector('.rp-speed');
     const card = cardOf(data), args = {course:data.course, pins:data.pins, holes:data.holes, card:card, log:data.log};
     view = MgReplay.makeView(host.querySelector('.rp-canvas'), (s)=>{
@@ -479,7 +479,7 @@
       statusEl.textContent = 'Hole '+(s.hole+1)+' · '+c.holes[s.hole].name+' · par '+c.holes[s.hole].par+' · stroke '+s.strokes+' of '+card[s.hole]+(s.note ? ' · '+s.note : '');
       playBtn.textContent = s.playing ? 'Pause' : 'Play';
     });
-    view.setSpeed(2);
+    view.setSpeed(1);
     view.start(args, 0);
     playBtn.addEventListener('click', ()=>{
       if(playBtn.textContent === 'Watch again'){ view.start(args, 0); return; }
