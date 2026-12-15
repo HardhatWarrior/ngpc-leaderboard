@@ -245,7 +245,7 @@
 </div>
 
 <script src="/auth.js"></script>
-<script src="/achievements/badges.js?v=21"></script>
+<script src="/achievements/badges.js?v=22"></script>
 <script>
 (function(){
   "use strict";
@@ -294,20 +294,27 @@
   // PM3 (Jr. Pac-Man): PM3 + initials(3) + score(8) + round(2, base 36) + dots(4) + energizers eaten(3) + ghosts
   // 200/400/800/1600 (3 each) + toys(3) + enlarged dots(4, already in dots) + energizers destroyed by toys(3)
   // + reserved 000000 + check(2); 53 characters, same checksum as PM2. -> its own board (PMJ_<uid>)
+  // Extended (61 characters): the reserved zeros give way to the seven toys, 2 base-36 characters each (capped at 999):
+  // tricycle, bicycle, drum kit, balloon, train, cat, root beer; then the check. The toy total = their sum, capped at 999.
+  const JR_TOYS = ['Tricycle','Bicycle','Drum kit','Balloon','Train','Cat','Root beer'];
   function parsePacMan3Payload(text){
-    if(text.length !== 53) return {error: text.length < 53 ? "That code is too short — rescan with the whole code in frame." : "That code is too long — rescan just the one code."};
+    if(text.length !== 53 && text.length !== 61) return {error: text.length < 53 ? "That code is too short — rescan with the whole code in frame." : "That code doesn't look right — rescan just the one code."};
+    const ext = text.length === 61, end = text.length - 2;
     const initials = text.slice(3,6);
     if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code's initials didn't look right."};
-    if(!/^\d{8}$/.test(text.slice(6,14)) || !/^[0-9A-Z]{2}$/.test(text.slice(14,16)) || !/^\d{29}$/.test(text.slice(16,45)) || text.slice(45,51) !== '000000') return {error:"That code has an unreadable value."};
-    if(text.slice(51) !== lbCheck(text.slice(0,51))) return {error:"That code didn't scan cleanly (check mismatch) — rescan it."};
+    if(!/^\d{8}$/.test(text.slice(6,14)) || !/^[0-9A-Z]{2}$/.test(text.slice(14,16)) || !/^\d{29}$/.test(text.slice(16,45))
+      || (ext ? !/^[0-9A-Z]{14}$/.test(text.slice(45,59)) : text.slice(45,51) !== '000000')) return {error:"That code has an unreadable value."};
+    if(text.slice(end) !== lbCheck(text.slice(0,end))) return {error:"That code didn't scan cleanly (check mismatch) — rescan it."};
     const score = parseInt(text.slice(6,14),10), level = parseInt(text.slice(14,16),36);
     if(score < 1 || level < 1) return {error:"That code doesn't look like a finished game."};
-    const st = jrStats(text.slice(16,51));
-    return { game:'PMJ', initials, score, level, stats: text.slice(16,51), dots: st.dots, pellets: st.pellets, ghosts: st.ghosts, fruit: [0,0,0,0,0,0,0,0], junior: st.junior };
+    const st = jrStats(text.slice(16,end));
+    if(st.toys && (st.toys.some(v=>v > 999) || Math.min(999, st.toys.reduce((a,b)=>a+b,0)) !== st.junior[0])) return {error:"That code's toy counts don't add up — rescan it."};
+    return { game:'PMJ', initials, score, level, stats: text.slice(16,end), dots: st.dots, pellets: st.pellets, ghosts: st.ghosts, fruit: [0,0,0,0,0,0,0,0], junior: st.junior, toys: st.toys || [0,0,0,0,0,0,0] };
   }
   function jrStats(st){
     const n = (a,b)=>parseInt(st.slice(a,b),10);
-    return { dots:n(0,4), pellets:n(4,7), ghosts:[n(7,10),n(10,13),n(13,16),n(16,19)], junior:[n(19,22), n(22,26), n(26,29)] };   // toys, enlarged dots, toy-destroyed energizers
+    return { dots:n(0,4), pellets:n(4,7), ghosts:[n(7,10),n(10,13),n(13,16),n(16,19)], junior:[n(19,22), n(22,26), n(26,29)],   // toys, enlarged dots, toy-destroyed energizers
+      toys: st.length === 43 ? [0,1,2,3,4,5,6].map(i=>parseInt(st.slice(29+i*2, 31+i*2), 36)) : null };   // per toy (extended codes only)
   }
   function parsePacManPayload(text){
     if(text.slice(2,3) === '2') return parsePacMan2Payload(text);
@@ -367,7 +374,7 @@
         '<tr><td>Round reached</td><td class="tk-val tnum">'+data.level+'</td></tr>'+
         '<tr><td>Dots (enlarged) / energizers</td><td class="tk-val tnum">'+st.dots+' ('+st.junior[1]+') / '+st.pellets+'</td></tr>'+
         '<tr><td>Ghosts eaten</td><td class="tk-val tnum">'+gt+(gt ? ' (200×'+g[0]+' 400×'+g[1]+' 800×'+g[2]+' 1600×'+g[3]+')' : '')+'</td></tr>'+
-        '<tr><td>Toys collected</td><td class="tk-val tnum">'+st.junior[0]+'</td></tr>'+
+        '<tr><td>Toys collected</td><td class="tk-val">'+st.junior[0]+(st.toys ? ' ('+(st.toys.map((v,i)=>v ? JR_TOYS[i]+' ×'+v : '').filter(Boolean).join(', ') || 'none')+')' : '')+'</td></tr>'+
         '<tr><td>Energizers destroyed by toys</td><td class="tk-val tnum">'+st.junior[2]+'</td></tr></table>';
     }
     if(typeof data.stats === 'string' && data.stats.length === 35){
@@ -475,7 +482,7 @@
       plays: (o.plays||0) + 1, dots: (o.dots||0) + sub.dots, pellets: (o.pellets||0) + sub.pellets,
       ghosts: add(Array.isArray(o.ghosts) ? o.ghosts : [0,0,0,0], sub.ghosts), fruit: add(Array.isArray(o.fruit) ? o.fruit : [0,0,0,0,0,0,0,0], sub.fruit),
       ...(sub.game === 'PMS' ? {msFruit: add(Array.isArray(o.msFruit) ? o.msFruit : [0,0,0], sub.msFruit)} : {}),
-      ...(sub.game === 'PMJ' ? {junior: add(Array.isArray(o.junior) ? o.junior : [0,0,0], sub.junior)} : {}),
+      ...(sub.game === 'PMJ' ? {junior: add(Array.isArray(o.junior) ? o.junior : [0,0,0], sub.junior), toys: add(Array.isArray(o.toys) ? o.toys : [0,0,0,0,0,0,0], sub.toys)} : {}),
       codes: (Array.isArray(o.codes) ? o.codes : []).concat([key]).slice(-300) }, extra) };
   }
   function careerScorecard(d){
@@ -500,7 +507,9 @@
         '<tr><td>Ghosts eaten</td><td class="tk-val tnum">'+gt+'</td></tr>'+
         '<tr><td>&nbsp;&nbsp;200 / 400 / 800 / 1600</td><td class="tk-val tnum">'+g.join(' / ')+'</td></tr>'+
         '<tr><td>Toys collected</td><td class="tk-val tnum">'+j[0]+'</td></tr>'+
-        '<tr><td>Energizers destroyed by toys</td><td class="tk-val tnum">'+j[2]+'</td></tr></table>'; }
+        '<tr><td>Energizers destroyed by toys</td><td class="tk-val tnum">'+j[2]+'</td></tr></table>'+
+        '<table class="tk-sheet" style="margin-top:10px"><tr><td class="row-meta">Toy</td><td class="tk-val row-meta">Collected</td></tr>'+
+        JR_TOYS.map((n,i)=>'<tr><td>'+n+'</td><td class="tk-val tnum">'+((c.toys||[])[i]||0)+'</td></tr>').join('')+'</table>'; }
     const counts = c.fruit.concat(c.msFruit || []);
     const fr = PM_FRUIT.concat(c.msFruit ? MS_FRUIT : []).map((n,i)=>'<tr><td>'+n+'</td><td class="tk-val tnum">'+(counts[i]||0)+'</td></tr>').join('');
     return '<table class="tk-sheet">'+

@@ -462,19 +462,22 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
       ['Dots','DOT MUNCHER','10,000 dots eaten', false, (c.dots||0) >= 10000, (c.dots||0).toLocaleString()+' / 10,000 dots'],
     ]; }
   }));
-  // Jr. Pac-Man career (PMJ_<uid>, the third board on /pm/): junior = [toys, enlarged dots, energizers destroyed by toys].
+  // Jr. Pac-Man career (PMJ_<uid>, the third board on /pm/): junior = [toys, enlarged dots, energizers destroyed by toys];
+  // toys = per-toy counts (tricycle, bicycle, drum kit, balloon, train, cat, root beer) from extended (61-character) codes.
   PROVIDERS.push(careerBadges('pmj', 'Jr. Pac-Man', '/pm/', {
     state(scores){
       const c = scores.find(d=>d.game === 'PMJ');
       return c ? { c: c, top: c.score || 0, lvl: c.levelMax || c.level || 0 } : null;
     },
     list(st){ const c = st.c, g = c.ghosts || [0,0,0,0], j = c.junior || [0,0,0], gt = g.reduce((a,b)=>a+b,0), dots = c.dots || 0;
+      const T = ['TRICYCLE','BICYCLE','DRUM KIT','BALLOON','TRAIN','CAT','ROOT BEER'].map((n, i)=>[n, (c.toys || [])[i] || 0]);
       return [
       ['Ghosts','FIRST BITE','eat a ghost', false, gt >= 1],
       ['Ghosts','GHOSTBUSTER','100 ghosts eaten', false, gt >= 100, gt+' / 100 ghosts'],
       ['Ghosts','FULL COMBO','a 1600-point ghost', false, g[3] >= 1],
       ['Ghosts','COMBO KING','25 ghosts at 1600', true, g[3] >= 25, g[3]+' / 25 at 1600'],
-      ['Toys','FIRST TOY','collect a toy', false, j[0] >= 1],
+      ...T.map(([n, v], i)=>['Toys', n, 'collect a '+n.toLowerCase(), i === 6, v >= 1, v+' collected']),
+      ['Toys','TOY CHEST','collect all 7 kinds of toy', true, T.every(([, v])=>v >= 1)],
       ['Toys','TOY BOX','collect 25 toys', false, j[0] >= 25, j[0]+' / 25 toys'],
       ['Toys','TOY STORE','collect 100 toys', true, j[0] >= 100, j[0]+' / 100 toys'],
       ['Toys','TOY TROUBLE','lose an energizer to a toy', false, j[2] >= 1],

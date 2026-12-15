@@ -459,7 +459,7 @@ service cloud.firestore {
       // Pac-Man career: ONE doc per player and board (PMC_<uid> Pac-Man, PMS_<uid> Ms. Pac-Man, which adds msFruit): best score (+ its level), highest level, games, totals of dots,
       // pellets, ghosts [200,400,800,1600], fruit [8 kinds], the last 300 merged codes. Best + codes may only grow.
       function isPacManCareer(d) {
-        return d.keys().hasOnly(['game', 'initials', 'score', 'level', 'levelMax', 'bestAt', 'plays', 'dots', 'pellets', 'ghosts', 'fruit', 'msFruit', 'junior', 'codes', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+        return d.keys().hasOnly(['game', 'initials', 'score', 'level', 'levelMax', 'bestAt', 'plays', 'dots', 'pellets', 'ghosts', 'fruit', 'msFruit', 'junior', 'toys', 'codes', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           && d.level is int && d.level >= 1 && d.level <= 1295 && d.levelMax is int && d.levelMax >= d.level
           && d.bestAt is int && d.plays is int && d.plays >= 1
           && d.dots is int && d.dots >= 0 && d.pellets is int && d.pellets >= 0
@@ -472,6 +472,7 @@ service cloud.firestore {
             && d.junior[0] is int && d.junior[0] >= 0
             && d.junior[1] is int && d.junior[1] >= 0
             && d.junior[2] is int && d.junior[2] >= 0))
+          && (!('toys' in d) || (d.toys is list && d.toys.size() == 7))
           && d.codes is list && d.codes.size() >= 1 && d.codes.size() <= 300
           && isRetailLbBase(d, 99999999);
       }
