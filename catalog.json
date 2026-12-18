@@ -1,5 +1,5 @@
 {
-  "rev": 9,
+  "rev": 10,
   "games": [
     {
       "slug": "2k",
@@ -62,6 +62,47 @@
       "store_allowed": true,
       "downloads": 138,
       "added": "2026-09-16"
+    },
+    {
+      "slug": "ca",
+      "name": "Carcassonne",
+      "author": "HARDHATWARRIOR",
+      "version": "1.0",
+      "rom_rev": 1,
+      "rom_size": 2097152,
+      "rom_sha256": "3b3bae4f09589dd2367e1b3fb08a8f3cee6d470ebce7cb759e803d61b2aac378",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fca%2Fcarcassonne_v1.0.ngp?alt=media&token=572f878c-2fe9-47c8-ac57-deeac29f70f3",
+      "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fca%2Ficon.png?alt=media&token=c9438f98-931e-4138-baa0-8d67d4f52101",
+      "screenshots": [
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/submissions%2FL44BFbmiNkhi2vvLdrPUIxkvmfs2%2FeObRURBvYXaPZRdvzHsf%2Fscreenshot.png?alt=media&token=9efb26e3-e0a6-4f22-9234-2f4aca50d6b8",
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/submissions%2FL44BFbmiNkhi2vvLdrPUIxkvmfs2%2FeObRURBvYXaPZRdvzHsf%2Fextra1.png?alt=media&token=c9e981fa-bb55-4a52-bd6d-5677b49ea841"
+      ],
+      "blurb": "Cities and Roads and Monasteries, oh my!",
+      "description": "Build your kingdom one tile at a time in Carcassonne! Place roads, cities, monasteries, and fields to expand your territory and score points. Deploy your followers wisely, outmaneuver your rivals, and claim the most valuable lands. Every tile changes the map—and every move could mean victory!",
+      "save_compatible_since": 1,
+      "store_allowed": true,
+      "downloads": 3,
+      "added": "2026-09-29"
+    },
+    {
+      "slug": "fk",
+      "name": "Farkle",
+      "author": "HARDHATWARRIOR",
+      "version": "1.1",
+      "rom_rev": 1,
+      "rom_size": 2097152,
+      "rom_sha256": "ac70fad2859bd5b318aace6a77a74a58832607e953b83e4a6b7c25d7dcfda25e",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Ffk%2Ffarkle_v1.1.ngp?alt=media&token=33d9ccbd-afce-4d37-bb81-b1f43ac73556",
+      "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Ffk%2Ficon.png?alt=media&token=7fd7100f-b899-4d61-84ed-3a4744a92a36",
+      "screenshots": [
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Ffk%2Fextra1.png?alt=media&token=00443e86-73e8-43a3-8450-c1fbfbbd125c"
+      ],
+      "blurb": "Roll and take your chance on the way to 10,000.",
+      "description": "Luck Favors the Bold.",
+      "save_compatible_since": 1,
+      "store_allowed": true,
+      "downloads": 54,
+      "added": "2026-09-17"
     },
     {
       "slug": "ms",
@@ -186,6 +227,27 @@
       "store_allowed": true,
       "downloads": 100,
       "added": "2026-09-20"
+    },
+    {
+      "slug": "yz",
+      "name": "Neo Yahtzee",
+      "author": "HARDHATWARRIOR",
+      "version": "1.0",
+      "rom_rev": 1,
+      "rom_size": 2097152,
+      "rom_sha256": "deb1f4a55c63fdaf3278859c0a48cfe3a0fba7fc59a6e4e396dea47ab4128e5a",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fyz%2Fyahtzee_v1.0.ngp?alt=media&token=0ba2d7c4-7f06-4198-ab0c-a07fd9ad8202",
+      "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fyz%2Ficon.png?alt=media&token=84eb61a6-f746-46f6-83c7-7e9d1ee0a650",
+      "screenshots": [
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fyz%2Ftitle.png?alt=media&token=637c01fd-b477-4efb-8519-e5b91f915df0",
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fyz%2Fextra1.png?alt=media&token=461be103-6548-436e-9d4b-56f252200592"
+      ],
+      "blurb": "Go big or go home!",
+      "description": "Make Every Roll Count.",
+      "save_compatible_since": 1,
+      "store_allowed": true,
+      "downloads": 57,
+      "added": "2026-09-17"
     }
   ]
 }

@@ -1,0 +1,66 @@
+{
+  "slug": "yz",
+  "order": "desc",
+  "scores": [
+    {
+      "name": "ICERJO",
+      "initials": "AEJ",
+      "score": 286,
+      "date": "2026-09-23"
+    },
+    {
+      "name": "SAILORGIRL",
+      "initials": "SMD",
+      "score": 268,
+      "date": "2026-09-18"
+    },
+    {
+      "name": "HARDHATWARRIOR",
+      "initials": "DJD",
+      "score": 266,
+      "date": "2026-09-24"
+    },
+    {
+      "name": "HARDHATWARRIOR",
+      "initials": "DJD",
+      "score": 265,
+      "date": "2026-11-23"
+    },
+    {
+      "name": "HARDHATWARRIOR",
+      "initials": "DJD",
+      "score": 264,
+      "date": "2026-11-26"
+    },
+    {
+      "name": "HARDHATWARRIOR",
+      "initials": "DJD",
+      "score": 263,
+      "date": "2026-09-18"
+    },
+    {
+      "name": "ICERJO",
+      "initials": "AEJ",
+      "score": 259,
+      "date": "2026-09-23"
+    },
+    {
+      "name": "HARDHATWARRIOR",
+      "initials": "DJD",
+      "score": 257,
+      "date": "2026-09-18"
+    },
+    {
+      "name": "ICERJO",
+      "initials": "AEJ",
+      "score": 254,
+      "date": "2026-09-23"
+    },
+    {
+      "name": "ICERJO",
+      "initials": "AEJ",
+      "score": 244,
+      "date": "2026-09-23"
+    }
+  ]
+}
