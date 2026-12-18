@@ -16,7 +16,7 @@
  *                                                        never stored in this repo or given to an AI
  *   firebase deploy --only functions
  */
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { logger } = require('firebase-functions');
@@ -216,5 +216,48 @@ exports.confirmPasswordReset = onRequest(
         error: expired ? 'This reset link is invalid or has expired -- request a new one.' : 'Something went wrong. Try again.',
       });
     }
+  }
+);
+
+/*
+ * rebuildStoreCatalog -- when a game's store-relevant fields change (the "List this game in the
+ * cartridge store" box, blurb, icon, ROM, version...), start the "Build store catalog" workflow
+ * (.github/workflows/build-catalog.yml) right away instead of waiting for its unreliable 30-minute
+ * schedule. That workflow reads Firestore itself and decides what is listed; this only says "now".
+ * Its concurrency group runs builds one at a time, so a burst of edits costs at most one extra run.
+ *
+ * Needs a GitHub fine-grained token for HardhatWarrior/ngpc-leaderboard with Actions: read & write:
+ *   firebase functions:secrets:set GITHUB_DISPATCH_TOKEN
+ */
+const GITHUB_DISPATCH_TOKEN = defineSecret('GITHUB_DISPATCH_TOKEN');
+const CATALOG_WORKFLOW_URL =
+  'https://api.github.com/repos/HardhatWarrior/ngpc-leaderboard/actions/workflows/build-catalog.yml/dispatches';
+const STORE_FIELDS = ['storeAllowed', 'storeBlurb', 'iconPath', 'romPath', 'romRev', 'romSha256', 'romSize',
+  'version', 'name', 'description', 'devStatus', 'visibility', 'titleImage', 'extraScreenshot1Path',
+  'extraScreenshot2Path', 'saveCompatibleSince', 'developerUid', 'developerLabel', 'addedAt'];
+
+exports.rebuildStoreCatalog = onDocumentWritten(
+  { document: 'games/{slug}', secrets: [GITHUB_DISPATCH_TOKEN] },
+  async (event) => {
+    const before = event.data.before.exists ? event.data.before.data() : {};
+    const after = event.data.after.exists ? event.data.after.data() : {};
+    // Only games that are, or were, opted in can change the catalog.
+    if (before.storeAllowed !== true && after.storeAllowed !== true) return;
+    const changed = STORE_FIELDS.filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    if (!changed.length) return;
+    const res = await fetch(CATALOG_WORKFLOW_URL, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + GITHUB_DISPATCH_TOKEN.value(),
+        accept: 'application/vnd.github+json',
+        'user-agent': 'ngpc-leaderboard-functions',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    if (res.status !== 204) {
+      logger.error('rebuildStoreCatalog: dispatch failed', { slug: event.params.slug, status: res.status, body: await res.text() });
+      return;
+    }
+    logger.info('rebuildStoreCatalog: catalog build started', { slug: event.params.slug, changed });
   }
 );
