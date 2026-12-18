@@ -1,5 +1,5 @@
 {
-  "rev": 11,
+  "rev": 12,
   "games": [
     {
       "slug": "2k",
@@ -126,6 +126,27 @@
       "store_allowed": true,
       "downloads": 62,
       "added": "2026-09-22"
+    },
+    {
+      "slug": "pp",
+      "name": "Pocket Pool",
+      "author": "HARDHATWARRIOR",
+      "version": "0.31",
+      "rom_rev": 1,
+      "rom_size": 2097152,
+      "rom_sha256": "f1a74d5819e5710ce4afda6b395044565c5b4c8a15436e615c54e4fa23e7b689",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fpp%2Fpocketpool_31.ngc?alt=media&token=0ed53dda-12b8-43a3-8bf0-88fc3c07f1a0",
+      "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fpp%2Ficon.png?alt=media&token=2acc9160-a9fa-4c9d-bce5-2fd500525f5f",
+      "screenshots": [
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/submissions%2FL44BFbmiNkhi2vvLdrPUIxkvmfs2%2FzO7OG3m3yEfBOTzSXcOT%2Fscreenshot.png?alt=media&token=4cb451e2-b527-4d50-9c20-9b63955b245f",
+        "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/submissions%2FL44BFbmiNkhi2vvLdrPUIxkvmfs2%2FzO7OG3m3yEfBOTzSXcOT%2Fextra1.png?alt=media&token=5261da64-3c42-4d4e-8540-26cde2315e91"
+      ],
+      "blurb": "Don't Scratch!",
+      "description": "",
+      "save_compatible_since": 1,
+      "store_allowed": true,
+      "downloads": 0,
+      "added": "2026-12-05"
     },
     {
       "slug": "sb",
