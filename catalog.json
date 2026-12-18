@@ -1,5 +1,5 @@
 {
-  "rev": 10,
+  "rev": 11,
   "games": [
     {
       "slug": "2k",
@@ -54,6 +54,7 @@
       "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fbw%2FBowling_v1.1.ngp?alt=media&token=dafb6da5-d429-4ebf-a6bf-25abbc40be24",
       "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fbw%2Ficon.png?alt=media&token=9030ef39-0df7-4a5b-a996-f2bab3cfd71e",
       "screenshots": [
+        "https://www.ngpc-dev.com/assets/bowling-title.png",
         "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fbw%2Fextra1.png?alt=media&token=81e19d20-6432-46d7-b40d-4fc2aaca6478"
       ],
       "blurb": "Can you score a perfect game?",
@@ -95,6 +96,7 @@
       "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Ffk%2Ffarkle_v1.1.ngp?alt=media&token=33d9ccbd-afce-4d37-bb81-b1f43ac73556",
       "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Ffk%2Ficon.png?alt=media&token=7fd7100f-b899-4d61-84ed-3a4744a92a36",
       "screenshots": [
+        "https://www.ngpc-dev.com/assets/farkle-title.png",
         "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Ffk%2Fextra1.png?alt=media&token=00443e86-73e8-43a3-8450-c1fbfbbd125c"
       ],
       "blurb": "Roll and take your chance on the way to 10,000.",
