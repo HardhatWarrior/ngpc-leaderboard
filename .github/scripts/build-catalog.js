@@ -46,6 +46,8 @@ const SCORE_RULES = {
   sd: { field: 'time', dir: 'asc', boards: { field: 'difficulty', values: ['E', 'M', 'H'], main: 'M' } },
 };
 
+// Site-relative art paths (e.g. /assets/bowling-title.png) become full URLs: the adapter and emulator need https links.
+const absUrl = (u) => { try { return new URL(u, 'https://www.ngpc-dev.com/').href; } catch (e) { return null; } };
 const isPng = (url) => { try { return /\.png$/i.test(decodeURIComponent(new URL(url).pathname)); } catch (e) { return false; } };
 const isoDate = (ms) => (typeof ms === 'number' && ms > 0) ? new Date(ms).toISOString().slice(0, 10) : '';
 
@@ -108,8 +110,8 @@ async function main() {
       rom_size: size,
       rom_sha256: sha,
       download_url: downloadUrl(slug, g),
-      icon_url: g.iconPath || null,
-      screenshots: [g.titleImage, g.extraScreenshot1Path, g.extraScreenshot2Path].filter(u => u && isPng(u)),   // 160x152 PNGs only (no GIFs)
+      icon_url: g.iconPath ? absUrl(g.iconPath) : null,
+      screenshots: [g.titleImage, g.extraScreenshot1Path, g.extraScreenshot2Path].filter(Boolean).map(absUrl).filter(u => u && isPng(u)),   // 160x152 PNGs only (no GIFs)
       blurb: String(g.storeBlurb || '').trim(),
       description: g.description || '',
       save_compatible_since: g.saveCompatibleSince || 1,
