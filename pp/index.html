@@ -96,9 +96,6 @@
   .mode-btn{ width:auto; background:transparent; border:1px solid var(--border); color:var(--dim); border-radius:8px; padding:8px 14px; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; }
   .mode-btn:hover{ border-color:var(--accent2); }
   .mode-btn.active{ border-color:var(--accent); color:var(--cream); background:rgba(92,143,214,.14); }
-  .res-badge{ display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:9px; font-weight:700; letter-spacing:.5px; padding:1px 5px; border-radius:3px; border:1px solid var(--border); color:var(--dim); vertical-align:middle; }
-  .res-badge.W{ color:var(--good); border-color:var(--good); }
-  .res-badge.L{ color:var(--danger); border-color:var(--danger); }
   .row-meta{ font-size:10.5px; color:var(--dim); grid-column:2; margin-top:2px; }
   .row-meta a{ color:var(--dim); text-decoration:underline; text-underline-offset:2px; }
   .row-meta a:hover{ color:var(--accent2); }
@@ -173,7 +170,7 @@
   <main>
     <section class="panel">
       <h2>Submit a score</h2>
-      <p class="hint">Clear a rack of 9-BALL, then scan the QR code the cartridge shows. Lower is better: the score is your clock, and every foul adds 10 seconds. 8-ball scores stay on the cartridge.</p>
+      <p class="hint">Clear a rack of 9-BALL, or all fifteen in the 1 player 8-BALL 1-15 run, then scan the QR code the cartridge shows. Lower is better: the score is your clock, and every foul adds 10 seconds. Other 8-ball scores stay on the cartridge.</p>
       <div id="scan-signin-required">
         <button type="button" class="btn-primary" id="scan-signin-btn">Sign In</button>
       </div>
@@ -214,8 +211,8 @@
     <section class="panel">
       <h2>Leaderboard</h2>
       <div class="mode-toggle">
-        <button type="button" class="mode-btn active" id="tab-solo" data-tab="solo">1 Player</button>
-        <button type="button" class="mode-btn" id="tab-match" data-tab="match">2 Player &amp; VS Link</button>
+        <button type="button" class="mode-btn active" id="tab-solo" data-tab="solo">9-Ball</button>
+        <button type="button" class="mode-btn" id="tab-run" data-tab="run">8-Ball 1-15 Run</button>
       </div>
       <div id="board-status"></div>
       <div id="board"></div>
@@ -243,8 +240,8 @@
   const btnScan = el('btn-scan'), scanLive = el('scan-live'), scanFallback = el('scan-fallback');
   const scanVideo = el('scan-video'), scanFile = el('scan-file');
 
-  const RESULT_NAMES = {'1':'1 Player run', W:'Match won', L:'Match lost'};
-  const tabButtons = [el('tab-solo'), el('tab-match')];
+  const RESULT_NAMES = {'1':'1 Player run'};
+  const tabButtons = [el('tab-solo'), el('tab-run')];
   let activeTab = 'solo';
   let db = null, pending = null, unsubscribeBoard = null, latestDocs = [];
 
@@ -265,18 +262,24 @@
     const initials = text.slice(3,6);
     if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code has unreadable initials."};
     const result = text[6];
-    if(!(result in RESULT_NAMES)) return {error:"That code has an unrecognized result flag."};
-    if(text[7] !== 'N') return {error:"Only 9-ball runs go on this board."};
+    if(result === 'W' || result === 'L') return {error:"2 player match results no longer go on this board."};
+    if(result !== '1') return {error:"That code has an unrecognized result flag."};
+    const mode = text[7];
+    if(mode !== 'N' && mode !== 'R') return {error:"Only 9-ball and the 8-ball 1-15 run go on this board."};
+    const rack = mode === 'R' ? 15 : 9;
     if(!/^\d{12}$/.test(text.slice(8,20))) return {error:"That code has unreadable numbers."};
     const time = parseInt(text.slice(8,13), 10);
     const fouls = parseInt(text.slice(13,15), 10);
     const balls = parseInt(text.slice(15,17), 10);
     const shots = parseInt(text.slice(17,20), 10);
     if(time < 1 || time > 59999) return {error:"That code has an impossible time."};
-    if(balls > 9) return {error:"That code claims "+balls+" balls, but a rack has 9."};
+    if(balls > rack) return {error:"That code claims "+balls+" balls, but a rack has "+rack+"."};
     if(shots < 1) return {error:"That code has no shots in it."};
     if(time < fouls*100) return {error:"That code's time is shorter than its foul penalties."};
-    return { game:QR_GAME_CODE, formatVersion:'3', initials:initials, result:result, time:time, fouls:fouls, balls:balls, shots:shots };
+    const rec = { game:QR_GAME_CODE, formatVersion:'3', initials:initials, result:result, time:time, fouls:fouls, balls:balls, shots:shots };
+    // 9-ball records carry no mode (as before); the 1-15 run is marked.
+    if(mode === 'R') rec.mode = 'R';
+    return rec;
   }
 
   function parsePayload(text){
@@ -310,7 +313,7 @@
 
   function renderScorecardHTML(data){
     const fouls = Number(data.fouls)||0;
-    const rows = '<tr><td>'+escapeHtml(RESULT_NAMES[data.result]||'?')+'</td><td class="tk-val">9-ball</td></tr>'+
+    const rows = '<tr><td>'+escapeHtml(RESULT_NAMES[data.result]||'?')+'</td><td class="tk-val">'+(data.mode==='R'?'8-ball 1-15':'9-ball')+'</td></tr>'+
       '<tr><td>Time</td><td class="tk-val tnum">'+fmtTime(data.time)+'</td></tr>'+
       '<tr><td>Fouls</td><td class="tk-val tnum">'+fouls+(fouls ? ' (+'+(fouls*10)+' sec)' : '')+'</td></tr>'+
       '<tr><td>Balls pocketed</td><td class="tk-val tnum">'+(Number(data.balls)||0)+'</td></tr>'+
@@ -325,11 +328,11 @@
 
   async function renderBoard(){
     const docs = latestDocs
-      .filter(d=>{ const r = d.data().result; return activeTab === 'solo' ? r === '1' : (r === 'W' || r === 'L'); })
+      .filter(d=>{ const x = d.data(), r = x.result; if(r !== '1') return false; return (x.mode === 'R') === (activeTab === 'run'); })
       .sort((x,y)=>compareScores(x.data(), y.data()))
       .slice(0, 25);
     if(!docs.length){
-      boardEl.innerHTML = '<div class="empty-state">No '+(activeTab==='solo'?'1 player runs':'match results')+' yet &mdash; be the first on the board.</div>';
+      boardEl.innerHTML = '<div class="empty-state">No '+(activeTab==='run'?'1-15 runs':'9-ball runs')+' yet &mdash; be the first on the board.</div>';
       return;
     }
     const uids = docs.map(d=>d.data().uid).filter(Boolean);
@@ -338,10 +341,9 @@
       const data = d.data();
       const rank = i+1;
       const usernameLine = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
-      const badge = activeTab === 'match' ? ('<span class="res-badge '+escapeHtml(data.result)+'">'+(data.result==='W'?'WIN':'LOSS')+'</span>') : '';
       const fouls = Number(data.fouls)||0;
       const stats = (Number(data.shots)||0)+' shots · '+fouls+(fouls===1?' foul':' fouls');
-      const meta = [fmtWhen(data.submittedAt), badge, stats, usernameLine].filter(Boolean).join(' · ');
+      const meta = [fmtWhen(data.submittedAt), stats, usernameLine].filter(Boolean).join(' · ');
       const hasAvatar = data.uid && avatars[data.uid];
       const avatarHtml = hasAvatar ? '<canvas class="row-avatar" data-avatar-row="'+i+'"></canvas>' : '';
       const rowHtml = '<div class="row'+(rank===1?' top1':'')+' has-detail" data-detail="d'+i+'">'+
@@ -590,7 +592,7 @@
       btn.disabled = false;
       if(res.ok){
         el('success-text').textContent = (pending.initials||'') + ' — ' + formatDisplayValue(pending) + ' submitted to the leaderboard.';
-        const tab = pending.result === '1' ? 'solo' : 'match';
+        const tab = pending.mode === 'R' ? 'run' : 'solo';
         pending = null;
         setTab(tab);
         showStage('success');

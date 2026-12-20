@@ -761,7 +761,7 @@ window.NGPC_AUTH = (function(){
   function renderPocketPoolScorecardHTML(data){
     const names = {'1':'1 Player run', W:'Match won', L:'Match lost'};
     const fouls = Number(data.fouls)||0;
-    const rows = '<tr><td>'+escapeHtml(names[data.result]||'?')+'</td><td class="tk-val">9-ball</td></tr>'+
+    const rows = '<tr><td>'+escapeHtml(names[data.result]||'?')+'</td><td class="tk-val">'+(data.mode==='R'?'8-ball 1-15':'9-ball')+'</td></tr>'+
       '<tr><td>Time</td><td class="tk-val tnum">'+ppClock(data.time)+'</td></tr>'+
       '<tr><td>Fouls</td><td class="tk-val tnum">'+fouls+(fouls ? ' (+'+(fouls*10)+' sec)' : '')+'</td></tr>'+
       '<tr><td>Balls pocketed</td><td class="tk-val tnum">'+(Number(data.balls)||0)+'</td></tr>'+
@@ -1026,7 +1026,7 @@ window.NGPC_AUTH = (function(){
     }
     if(data.game==='PP'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
-      const r = {'1':'1 player', W:'won', L:'lost'}[data.result] || '';
+      const r = data.mode==='R' ? '1-15 run' : ({'1':'1 player', W:'won', L:'lost'}[data.result] || '');
       return [r, (Number(data.shots)||0)+' shots', (Number(data.fouls)||0)+' fouls'].filter(Boolean).join(' · ');
     }
     if(data.game==='MG'){

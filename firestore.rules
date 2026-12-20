@@ -948,20 +948,22 @@ service cloud.firestore {
           && hasValidIdentity(d);
       }
 
-      // POCKET POOL: the exact record pp/index.html's confirm handler writes. 9-ball only.
+      // POCKET POOL: the exact record pp/index.html's confirm handler writes. 9-ball, or the
+      // 1 player 8-ball 1-15 run (mode 'R', result '1', up to 15 balls; 9-ball has no mode key).
       // time = clock in tenths of a second with +100 per foul already in it (lower is better);
       // result '1' = 1 player run, W/L = a 2 player or VS LINK rack. The QR's checksum is
       // verified client-side then dropped. Any number of docs per player.
       // See PocketPool/GAME_SPEC.md.
       function isPocketPoolScore(d) {
         return d.game == 'PP'
-          && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'result', 'time', 'fouls', 'balls', 'shots', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'result', 'time', 'fouls', 'balls', 'shots', 'mode', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           && d.formatVersion is string && d.formatVersion == '3'
           && d.initials is string && d.initials.matches('^[A-Z]{3}$')
-          && d.result is string && d.result in ['1', 'W', 'L']
+          && d.result is string && d.result == '1'
           && d.time is int && d.time >= 1 && d.time <= 59999
           && d.fouls is int && d.fouls >= 0 && d.fouls <= 99 && d.time >= d.fouls * 100
-          && d.balls is int && d.balls >= 0 && d.balls <= 9
+          && d.balls is int && d.balls >= 0
+          && (('mode' in d) ? (d.mode == 'R' && d.result == '1' && d.balls <= 15) : d.balls <= 9)
           && d.shots is int && d.shots >= 1 && d.shots <= 999
           && d.source is string && d.source in ['qr', 'capture']
           && d.submittedAt is int
