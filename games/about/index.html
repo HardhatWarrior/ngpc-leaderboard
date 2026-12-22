@@ -113,7 +113,7 @@
     </section>
   </div>
 
-  <footer><a href="/games/">&larr; All single-player games</a></footer>
+  <footer><a href="/games/">&larr; Testing Ground</a></footer>
 </div>
 
 <script src="/auth.js"></script>
@@ -130,12 +130,14 @@
     el('gate').hidden = false;
     el('gate').textContent = text;
   }
-  if(!/^[a-z0-9-]{2,20}$/.test(slug)){ fail('No game selected — pick one from the single-player games page.'); return; }
+  if(!/^[a-z0-9-]{2,20}$/.test(slug)){ fail('No game selected — pick one from the Testing Ground page.'); return; }
   if(!window.NGPC_AUTH || !NGPC_AUTH.db){ fail('This page isn’t available right now (a required library failed to load).'); return; }
 
-  NGPC_AUTH.db.collection('games').doc(slug).get().then(function(doc){
+  NGPC_AUTH.db.collection('games').doc(slug).get().then(async function(doc){
     const data = doc.exists ? doc.data() : null;
-    if(!data || data.section !== 'solo'){ fail('That game isn’t available.'); return; }
+    if(!data || !NGPC_AUTH.inTestingGround(data)){ fail('That game isn’t available.'); return; }
+    await NGPC_AUTH.authReady;
+    if(!NGPC_AUTH.canViewTestingGround(NGPC_AUTH.currentUser, data)){ fail('This game is on the Testing Ground, open to the Testers group — sign in if you’re a tester.'); return; }
 
     // A solo game with its own page (leaderboardPath set to something other than this generic
     // landing page or the player, e.g. /gn/) keeps its links there: send old about links on.

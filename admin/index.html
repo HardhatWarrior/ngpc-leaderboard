@@ -280,7 +280,7 @@
       </label>
       <div id="hide-grid-msg"></div>
       <div id="games-status"></div>
-      <p class="hint"><a href="/admin/add-game/">+ Add a single-player (non-QR) game</a> &mdash; no approval step; creates its tile on <a href="/games/">/games/</a> and its play page immediately. The Section column below moves any existing game between the main grid and that page.</p>
+      <p class="hint"><a href="/admin/add-game/">+ Add a Testing Ground (non-QR) game</a> &mdash; no approval step; creates its tile on <a href="/games/">/games/</a> (the Testing Ground) and its play page immediately. The Section column below moves any existing game between the main grid and that page; developers can also list their own game there from Manage Game.</p>
       <div style="overflow-x:auto">
         <table>
           <thead>
@@ -821,8 +821,8 @@
     // loadGames() and games/index.html. No field at all means the normal QR/leaderboard section.
     function sectionCell(g){
       const solo = g.section === 'solo';
-      return '<button type="button" class="badge '+(solo?'pending':'promote-dev')+'" data-action="toggle-section" data-slug="'+encodeURIComponent(g.slug)+'" style="cursor:pointer;border:none" title="Click to move to the '+(solo?'main grid':'single-player page')+'">'
-        + (solo ? 'Solo' : 'Main') + '</button>';
+      return '<button type="button" class="badge '+(solo?'pending':'promote-dev')+'" data-action="toggle-section" data-slug="'+encodeURIComponent(g.slug)+'" style="cursor:pointer;border:none" title="Click to move to the '+(solo?'main grid':'Testing Ground')+'">'
+        + (solo ? 'Testing Ground' : 'Main') + '</button>';
     }
     // Read-only: whether this game is in the cartridge-store catalog. Same test as build-catalog.js: the developer
     // ticked "List in cartridge store" (storeAllowed) AND it has a ROM, icon and blurb and is out of Coming Soon
@@ -843,7 +843,7 @@
       : (g.romPath && g.iconPath && String(g.storeBlurb || '').trim() && g.devStatus !== 'coming-soon' && g.visibility !== 'hidden') ? 'In store' : 'Waiting';
     const SORT_KEYS = {
       name: g=>g.name||g.slug, status: g=>statusLabel(g.devStatus), active: g=>VISIBILITY_LABEL[gameVisibility(g)],
-      pinned: g=>g.pinnedAt ? 'Pinned' : 'Not pinned', section: g=>g.section === 'solo' ? 'Solo' : 'Main',
+      pinned: g=>g.pinnedAt ? 'Pinned' : 'Not pinned', section: g=>g.section === 'solo' ? 'Testing Ground' : 'Main',
       dev: g=>g.developerUid ? (uidToUsername[g.developerUid] || '(unknown)') : (g.developerLabel || ''), store: storeState,
       new: g=>(g.newUntil && g.newUntil > Date.now()) ? 'NEW' : '',
     };

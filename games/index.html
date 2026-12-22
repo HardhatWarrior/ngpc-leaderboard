@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Single-Player Games</title>
+<title>Testing Ground</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon-180.png">
@@ -130,8 +130,8 @@
 
 <div id="shell">
   <header>
-    <h1 class="px">SINGLE-PLAYER GAMES</h1>
-    <p>Games with no QR code or leaderboard &mdash; just pick one and play.</p>
+    <h1 class="px">TESTING GROUND</h1>
+    <p>Games in testing, open to the Testers group &mdash; just pick one and play.</p>
   </header>
 
   <div id="grid-status">Loading&hellip;</div>
@@ -225,19 +225,24 @@
       const snap = await db.collection('games').get();
       const games = [];
       snap.forEach(doc=>games.push(Object.assign({slug:doc.id}, doc.data())));
-      const solo = games.filter(g=>g.section === 'solo' && (g.visibility || (g.active === false ? 'hidden' : 'active')) !== 'hidden');
+      // Testing Ground = the older section:'solo' tag (public) + any game whose developer flagged
+      // testingGround (Testers group / game manager / preview testers only) -- see auth.js.
+      const listed = games.filter(g=>NGPC_AUTH.inTestingGround(g) && (g.visibility || (g.active === false ? 'hidden' : 'active')) !== 'hidden');
       // NEW first, then UPDATED, then newest -- same ordering the main grid's default "Most
       // Recent" uses (minus its admin pin, which is a main-grid-only control).
       const rank = {new: 2, updated: 1};
-      const tiles = solo.map(g=>({ g, tile: buildTile(g.slug, g) }));
-      tiles.sort((x, y)=>{
-        const rx = rank[x.tile.dataset.badge] || 0, ry = rank[y.tile.dataset.badge] || 0;
-        if(rx !== ry) return ry - rx;
-        return (y.g.romUpdatedAt || y.g.addedAt || 0) - (x.g.romUpdatedAt || x.g.addedAt || 0);
-      });
-      gridEl.innerHTML = '';
-      tiles.forEach(t=>gridEl.appendChild(t.tile));
-      statusEl.textContent = tiles.length ? '' : 'No single-player games yet.';
+      function render(user){
+        const tiles = listed.filter(g=>NGPC_AUTH.canViewTestingGround(user, g)).map(g=>({ g, tile: buildTile(g.slug, g) }));
+        tiles.sort((x, y)=>{
+          const rx = rank[x.tile.dataset.badge] || 0, ry = rank[y.tile.dataset.badge] || 0;
+          if(rx !== ry) return ry - rx;
+          return (y.g.romUpdatedAt || y.g.addedAt || 0) - (x.g.romUpdatedAt || x.g.addedAt || 0);
+        });
+        gridEl.innerHTML = '';
+        tiles.forEach(t=>gridEl.appendChild(t.tile));
+        statusEl.textContent = tiles.length ? '' : (user ? 'Nothing on the Testing Ground yet.' : 'Nothing here yet — sign in if you’re in the Testers group.');
+      }
+      NGPC_AUTH.onAuthChange(render);
     }catch(e){
       statusEl.textContent = 'Couldn’t load the games list right now — try refreshing.';
     }

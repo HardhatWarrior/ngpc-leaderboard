@@ -77,6 +77,18 @@ window.NGPC_AUTH = (function(){
       || (!!user && user.isDeveloper === true && !!gameData && gameData.developersGroup === true);
   }
 
+  // ---- Testing Ground (/games/): games/{slug}.section === 'solo' is the older admin tag (those stay
+  // public, as before); games/{slug}.testingGround === true is the flag any assigned developer can
+  // set on their own game from /admin/game/. Flagged games are visible/playable only to the game's
+  // manager, its preview testers, and every member of the Testers group.
+  function inTestingGround(g){ return !!g && (g.section === 'solo' || g.testingGround === true); }
+  function canViewTestingGround(user, g){
+    if(!g) return false;
+    if(g.section === 'solo') return true;
+    if(g.testingGround !== true) return false;
+    return canPreviewGame(user, g) || (!!user && user.isTester === true);
+  }
+
   // ---- admin email notifications -- writes a doc to mail/{id}, which the Firebase "Trigger
   // Email" extension (installed separately from the Firebase Console, requires the Blaze plan)
   // watches and turns into a real email. The recipient is hardcoded here AND in firestore.rules'
@@ -1191,6 +1203,8 @@ window.NGPC_AUTH = (function(){
     #acct-avatar{ border-radius:3px; border:1px solid var(--border); display:block; image-rendering:pixelated; }
     #acct-owner{ display:flex; align-items:center; gap:10px; margin-right:4px; }
     #acct-owner[hidden]{ display:none; }
+    #acct-tg{ display:flex; align-items:center; margin-right:4px; }
+    #acct-tg[hidden]{ display:none; }
     #acct-new{ background:var(--danger,#e5615a); color:#fff; font-size:9px; font-weight:700; letter-spacing:.06em; padding:2px 5px; border-radius:999px; text-decoration:none; line-height:1.3; }
     #acct-new[hidden]{ display:none; }
     .acct-link{ background:none; border:none; color:var(--accent2); font:inherit; font-size:12px; cursor:pointer; padding:0; text-decoration:underline; width:auto; }
@@ -1355,7 +1369,7 @@ window.NGPC_AUTH = (function(){
     const isHome = location.pathname === '/' || location.pathname === '/index.html';
     const homeLink = isHome ? '' : '<a class="acct-link" href="/">&larr; All games</a>';
     bar.innerHTML = '<div id="acct-left">'+homeLink+'</div>'
-      + '<div id="acct-right"><span id="acct-owner" hidden><a class="acct-link" href="/games/">Single-Player</a><a class="acct-link" href="/play/test/">Test Player</a></span>'
+      + '<div id="acct-right"><span id="acct-tg" hidden><a class="acct-link" href="/games/">Testing Ground</a></span><span id="acct-owner" hidden><a class="acct-link" href="/play/test/">Test Player</a></span>'
       + '<a id="acct-patches" class="acct-link" href="/patches/">Patches</a>'
       + '<a id="acct-badges" class="acct-link" href="/achievements/" hidden>Badges</a>'
       + '<canvas id="acct-avatar" width="18" height="18" hidden></canvas>'
@@ -1376,7 +1390,8 @@ window.NGPC_AUTH = (function(){
     const badgesEl = bar.querySelector('#acct-badges');
     // Owner-only shortcuts to pages not linked anywhere else yet (the hardcoded owner uid, not the
     // broader admin flag) -- each link is hidden on its own page, where it'd point at itself.
-    ownerEl.querySelectorAll('a').forEach(a=>{ if(a.getAttribute('href') === location.pathname) a.hidden = true; });
+    const tgEl = bar.querySelector('#acct-tg');
+    [ownerEl, tgEl].forEach(w=>w.querySelectorAll('a').forEach(a=>{ if(a.getAttribute('href') === location.pathname) a.hidden = true; }));
     let signedIn = false;
     // Admins only: flag pending work (players awaiting approval, game submissions awaiting review)
     // so it's visible from any page without opening /admin/. Two small capped reads per page load,
@@ -1477,6 +1492,7 @@ window.NGPC_AUTH = (function(){
         refreshInbox(user);
         showNotice(user);
         ownerEl.hidden = user.uid !== ADMIN_UID;
+        tgEl.hidden = !(user.uid === ADMIN_UID || isSiteAdmin(user) || user.isTester === true || user.isDeveloper === true);
         badgesEl.hidden = location.pathname.indexOf('/achievements') === 0;
         if(user.avatar){
           renderAvatarToCanvas(avatarEl, user.avatar, 18/AVATAR_SIZE);
@@ -1491,6 +1507,7 @@ window.NGPC_AUTH = (function(){
         avatarEl.hidden = true;
         newEl.hidden = true;
         ownerEl.hidden = true;
+        tgEl.hidden = true;
         badgesEl.hidden = true;
         inboxEl.hidden = true;
       }
@@ -1532,7 +1549,7 @@ window.NGPC_AUTH = (function(){
     AVATAR_SIZE, AVATAR_CELLS, USERNAME_RE,
     friendlyAuthError, escapeHtml, notifyAdmin, notifyUser, trackRomDownload, trackGameCounter, pathKeyFromLocation,
     scoreHasDetail, scoreDetailHTML, scoreInlineMeta, scoreValueDisplay,
-    ADMIN_UID, isSiteAdmin, isGameManager, canPreviewGame, requestPasswordReset,
+    ADMIN_UID, isSiteAdmin, isGameManager, canPreviewGame, inTestingGround, canViewTestingGround, requestPasswordReset,
     authReady, openSignInModal,
     get currentUser(){ return currentUser; }
   };

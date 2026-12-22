@@ -252,6 +252,14 @@
     </div>
     <div id="emulator-msg"></div>
 
+    <!-- Testing Ground: lists this game on /games/ (and its about/play pages) for the Testers group,
+         whatever its dev status. games/{slug}.testingGround -- a dev's own choice for their own game. -->
+    <div class="status-row" id="tg-row" style="margin-top:10px">
+      <button type="button" class="status-btn" data-tg="false">Not listed<span class="desc">Not on the Testing Ground</span></button>
+      <button type="button" class="status-btn" data-tg="true">Testing Ground<span class="desc">Playable by the Testers group</span></button>
+    </div>
+    <div id="tg-msg"></div>
+
     <!-- Admin only. Overrides "Most Recent" sort entirely -- a ROM build pushed to some OTHER
          game shouldn't be able to bump this one down, e.g. while running a promotion. Does not
          affect "Most Active" or "A-Z" sort; see index.html's own applySort() comment. -->
@@ -2592,6 +2600,36 @@
           emulatorMsg.innerHTML = emulatorMessages[next] || '';
         }catch(e){
           emulatorMsg.innerHTML = '<div class="msg err">Couldn’t save: '+escapeHtml(e.message||'unknown error')+'</div>';
+        }finally{
+          btn.disabled = false;
+        }
+      });
+    });
+
+    // Testing Ground flag, stored as the bool `testingGround`. A legacy section:'solo' game is
+    // already on the Testing Ground (public), so the flag only matters for the rest.
+    let currentTg = data.testingGround === true;
+    const tgRow = el('tg-row');
+    function paintTgButtons(){
+      tgRow.querySelectorAll('.status-btn').forEach(btn=>{
+        btn.classList.toggle('active', (btn.dataset.tg === 'true') === currentTg);
+      });
+    }
+    paintTgButtons();
+    const tgMsg = el('tg-msg');
+    tgRow.querySelectorAll('.status-btn').forEach(btn=>{
+      btn.addEventListener('click', async ()=>{
+        const next = btn.dataset.tg === 'true';
+        if(next === currentTg) return;
+        tgMsg.innerHTML = '';
+        btn.disabled = true;
+        try{
+          await docRef.update({testingGround: next});
+          currentTg = next;
+          paintTgButtons();
+          tgMsg.innerHTML = '<div class="msg ok">Saved — '+(next ? 'this game is now on the Testing Ground, open to the Testers group.' : 'this game is no longer on the Testing Ground.')+'</div>';
+        }catch(e){
+          tgMsg.innerHTML = '<div class="msg err">Couldn’t save: '+escapeHtml(e.message||'unknown error')+'</div>';
         }finally{
           btn.disabled = false;
         }

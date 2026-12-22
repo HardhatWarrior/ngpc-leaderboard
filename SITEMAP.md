@@ -3,8 +3,8 @@
 Every page is `/<path>/index.html`. Generated 2026-11-22.
 
 ## Main
-- `/` — Home (scores, badges card, top bar: Patches, Single-Player, Test Player)
-- `/games/` — Single-Player Games
+- `/` — Home (scores, badges card, top bar: Patches, Testing Ground, Test Player)
+- `/games/` — Testing Ground (formerly Single-Player Games; Testers group, admin, game owners)
   - `/games/about/` — Game detail
 - `/about/` — About
 - `/account/` — My Account

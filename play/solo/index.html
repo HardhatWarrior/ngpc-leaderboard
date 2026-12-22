@@ -100,7 +100,7 @@
     </div>
   </div>
 
-  <footer><a id="back-link" href="/games/">&larr; All single-player games</a></footer>
+  <footer><a id="back-link" href="/games/">&larr; Testing Ground</a></footer>
 </div>
 
 <script src="/auth.js"></script>
@@ -121,7 +121,7 @@
     el('signin-gate').hidden = false;
     el('signin-gate').textContent = text;
   }
-  if(!/^[a-z0-9-]{2,20}$/.test(slug)){ fail('No game selected — pick one from the single-player games page.'); return; }
+  if(!/^[a-z0-9-]{2,20}$/.test(slug)){ fail('No game selected — pick one from the Testing Ground page.'); return; }
   if(!window.NGPC_AUTH || !NGPC_AUTH.db){ fail('The player isn’t available right now (a required library failed to load).'); return; }
 
   let data = null;
@@ -129,7 +129,9 @@
     const doc = await NGPC_AUTH.db.collection('games').doc(slug).get();
     data = doc.exists ? doc.data() : null;
   }catch(e){ /* falls through to the not-found message */ }
-  if(!data || data.section !== 'solo'){ fail('That game isn’t available.'); return; }
+  if(!data || !NGPC_AUTH.inTestingGround(data)){ fail('That game isn’t available.'); return; }
+  await NGPC_AUTH.authReady;
+  if(!NGPC_AUTH.canViewTestingGround(NGPC_AUTH.currentUser, data)){ fail('This game is on the Testing Ground, open to the Testers group — sign in if you’re a tester.'); return; }
 
   const name = data.name || slug;
   document.title = name;

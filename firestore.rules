@@ -1556,7 +1556,7 @@ service cloud.firestore {
           // the game's manual (PDF, wiki page, anywhere), shown on a single-player game's about
           // page (games/about/); same http(s)-only restriction as siteUrl, for the same reason.
           || (isAssignedDev(resource.data)
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['devStatus', 'romPath', 'romFileName', 'romUpdatedAt', 'updatedUntil', 'newUntil', 'titleImage', 'extraScreenshot1Path', 'extraScreenshot2Path', 'titleImageUpdatedAt', 'extraScreenshot1UpdatedAt', 'extraScreenshot2UpdatedAt', 'description', 'siteUrl', 'visibility', 'emulator', 'version', 'showVersionOnTile', 'previewTesters', 'manualUrl', 'storeAllowed', 'storeBlurb', 'iconPath', 'iconUpdatedAt', 'romRev', 'romSha256', 'romSize', 'saveCompatibleSince'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['devStatus', 'romPath', 'romFileName', 'romUpdatedAt', 'updatedUntil', 'newUntil', 'titleImage', 'extraScreenshot1Path', 'extraScreenshot2Path', 'titleImageUpdatedAt', 'extraScreenshot1UpdatedAt', 'extraScreenshot2UpdatedAt', 'description', 'siteUrl', 'visibility', 'emulator', 'version', 'showVersionOnTile', 'previewTesters', 'manualUrl', 'storeAllowed', 'storeBlurb', 'iconPath', 'iconUpdatedAt', 'romRev', 'romSha256', 'romSize', 'saveCompatibleSince', 'testingGround'])
               && request.resource.data.devStatus in ['coming-soon', 'dev', 'beta', 'final']
               && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 300))
               && (!('siteUrl' in request.resource.data) || (request.resource.data.siteUrl is string && (request.resource.data.siteUrl == '' || request.resource.data.siteUrl.matches('^https?://.+'))))
@@ -1565,6 +1565,7 @@ service cloud.firestore {
               && (!('emulator' in request.resource.data) || request.resource.data.emulator in ['emulatorjs', 'ngpcraft'])
               && (!('version' in request.resource.data) || (request.resource.data.version is string && request.resource.data.version.size() <= 20))
               && (!('showVersionOnTile' in request.resource.data) || request.resource.data.showVersionOnTile is bool)
+              && (!('testingGround' in request.resource.data) || request.resource.data.testingGround is bool)
               && (!('previewTesters' in request.resource.data) || (request.resource.data.previewTesters is list && request.resource.data.previewTesters.size() <= 20))
               && (!('titleImageUpdatedAt' in request.resource.data) || request.resource.data.titleImageUpdatedAt is int)
               // Cartridge store (catalog.json, built from these fields): the author's opt-in, a one-line blurb, the 32x32
