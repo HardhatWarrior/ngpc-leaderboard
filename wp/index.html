@@ -279,6 +279,11 @@
     const t = new Date(); t.setHours(12,0,0,0); t.setDate(t.getDate()+offsetDays);
     return (t.getFullYear()%100)*10000 + (t.getMonth()+1)*100 + t.getDate();
   }
+  // A daily's board is revealed only once that date has ended in every time zone (UTC-12 is the last to roll over).
+  function dayOver(yymmdd){
+    const t = new Date(Date.now() - 12*3600*1000);
+    return yymmdd < (t.getUTCFullYear()%100)*10000 + (t.getUTCMonth()+1)*100 + t.getUTCDate();
+  }
   function fmtDay(yymmdd){
     const y = Math.floor(yymmdd/10000), m = Math.floor(yymmdd/100)%100, d = yymmdd%100;
     return new Date(2000+y, m-1, d).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'});
@@ -314,7 +319,7 @@
     const ver = text.slice(2,3);
     if(ver !== '1' && ver !== '2') return {error:"That code is from a newer Word Pocket version this page can't read yet."};
     const len = ver === '2' ? 35 : 27;
-    if(text.length !== len) return {error:"That code is the wrong length — rescan with the whole code in frame."};
+    if(text.length !== len) return {error:"That code is the wrong length ("+text.length+" characters, expected "+len+": "+text.slice(0,40)+") — rescan with the whole code in frame."};
     if(!/^[0-9A-Z-]+$/.test(text)) return {error:"That code has characters a Word Pocket code never has."};
     if(wpChecksum(text.slice(0,len-2)) !== text.slice(len-2)) return {error:"That code's checksum doesn't match — rescan it."};
     const initials = text.slice(3,6);
@@ -440,8 +445,8 @@
       const info = gridInfo(dayNumber(date) & 4095);
       const rows = sortScores(dailyDocs[date] || []);
       const shown = rows.slice(0, DAILY_SHOWN);
-      const art = info ? gridSvg(info.letters, 'Letters for '+fmtDay(date)) : '<div class="wp-grid-missing">grid unavailable</div>';
-      const stats = info ? (info.words+' words possible · up to '+info.max+' pts') : '';
+      const art = !dayOver(date) ? '<div class="wp-grid-missing">Letters revealed when the day ends everywhere</div>' : info ? gridSvg(info.letters, 'Letters for '+fmtDay(date)) : '<div class="wp-grid-missing">grid unavailable</div>';
+      const stats = (info && dayOver(date)) ? (info.words+' words possible · up to '+info.max+' pts') : '';
       return '<div class="wp-day">'+
         '<div class="wp-day-grid">'+art+'</div>'+
         '<div class="wp-day-body"><div class="wp-day-head"><b>'+escapeHtml(fmtDay(date))+'</b>'+(date===dailyDates[0] ? '<span class="wp-today">TODAY</span>' : '')+'</div>'+
