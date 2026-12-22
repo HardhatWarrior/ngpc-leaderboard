@@ -998,6 +998,35 @@ service cloud.firestore {
           && hasValidIdentity(d);
       }
 
+      // WORD POCKET: the exact record wp/index.html's confirm handler writes. mode S = 1 PLAYER
+      // (grid 4096-8191, date 0), D = DAILY WORD (grid 0-4095, date = YYMMDD of the console
+      // clock); score 0-9999, higher is better; each word is worth 1-16 points (3 letters = 1 ..
+      // 8 letters = 16), so score sits between words and words x 16, and a round with no word has
+      // longest 0. `best` (format 2) is the best word. The QR's checksum is verified client-side, then dropped. See WordPocket/GAME_SPEC.md.
+      function isWordPocketScore(d) {
+        return d.game == 'WP'
+          && d.keys().hasOnly(['game', 'formatVersion', 'initials', 'mode', 'score', 'words', 'longest', 'grid', 'date', 'best', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.formatVersion is string && d.formatVersion in ['1', '2']
+          && d.initials is string && d.initials.matches('^[A-Z]{3}$')
+          && d.mode is string && d.mode in ['S', 'D']
+          // best = the best word (v2 codes only): letters only, as long as `longest` ('QU' counts two)
+          && (d.formatVersion == '1' ? !('best' in d) : (d.best is string && d.best.size() == d.longest && d.best.matches('^[A-Z]*$')))
+          && d.score is int && d.score >= 0 && d.score <= 9999
+          && d.words is int && d.words >= 0 && d.words <= 99
+          && d.longest is int && d.longest >= 0 && d.longest <= 8 && d.longest != 1 && d.longest != 2
+          && ((d.longest == 0 && d.words == 0 && d.score == 0)
+              || (d.longest >= 3 && d.words >= 1 && d.score >= d.words && d.score <= d.words * 16))
+          && d.grid is int && d.grid >= 0 && d.grid <= 8191
+          && d.date is int
+          && ((d.mode == 'S' && d.grid >= 4096 && d.date == 0)
+              || (d.mode == 'D' && d.grid <= 4095 && d.date >= 100101 && d.date <= 991231))
+          && d.source is string && d.source in ['qr', 'capture']
+          && d.submittedAt is int
+          && d.submittedAt <= request.time.toMillis() + 300000
+          && d.submittedAt >= request.time.toMillis() - 300000
+          && hasValidIdentity(d);
+      }
+
       // SHUT THE BOX: the exact record sb/index.html's confirm handler writes. rounds = tiles
       // left open per round (0-45, 0 = shut the box), 5 of them for a solo series (result '1')
       // or 3 for a match (W/L/D); total must equal their sum; lower is better. shut (boxes shut)
@@ -1264,6 +1293,7 @@ service cloud.firestore {
           || (request.resource.data.game == 'SB' && isShutTheBoxScore(request.resource.data))
           || (request.resource.data.game == 'PP' && isPocketPoolScore(request.resource.data))
           || (request.resource.data.game == 'MG' && isMiniGolfScore(request.resource.data))
+          || (request.resource.data.game == 'WP' && isWordPocketScore(request.resource.data))
           || (request.resource.data.game == 'BE' && isBloodEagleScore(request.resource.data))
           || (request.resource.data.game == 'CB' && isClassicBoardGamesScore(request.resource.data))
           || (request.resource.data.game == 'TM' && isTurfMastersScore(request.resource.data))

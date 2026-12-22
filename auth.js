@@ -802,6 +802,16 @@ window.NGPC_AUTH = (function(){
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
+  function renderWordPocketScorecardHTML(data){
+    const d = String(data.date||0).padStart(6,'0');
+    const when = data.mode==='D' ? ('20'+d.slice(0,2)+'-'+d.slice(2,4)+'-'+d.slice(4,6)) : '';
+    const rows = '<tr><td>'+(data.mode==='D' ? 'Daily word' : '1 Player round')+'</td><td class="tk-val">'+escapeHtml(when)+'</td></tr>'+
+      '<tr><td>Words found</td><td class="tk-val tnum">'+(Number(data.words)||0)+'</td></tr>'+
+      '<tr><td>Best word</td><td class="tk-val tnum">'+(typeof data.best==='string' && data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : ((Number(data.longest)||0)+' letters'))+'</td></tr>'+
+      '<tr><td>Grid</td><td class="tk-val tnum">#'+(Number(data.grid)||0)+'</td></tr>';
+    return '<table class="tk-sheet">'+rows+'</table>';
+  }
+
   function renderSudokuScorecardHTML(data){
     const rows = '<tr><td>Difficulty</td><td class="sd-val">'+escapeHtml(SD_DIFF_NAMES[data.difficulty]||'?')+'</td></tr>'+
       '<tr><td>Time</td><td class="sd-val tnum">'+formatSdTime(data.time)+'</td></tr>'+
@@ -972,6 +982,7 @@ window.NGPC_AUTH = (function(){
       case 'BE': return Number.isFinite(data.renown) && Number.isFinite(data.days);
       case 'PP': return Number.isFinite(data.time) && Number.isFinite(data.shots);
       case 'MG': return Number.isFinite(data.total) && typeof data.strokes === 'string';
+      case 'WP': return Number.isFinite(data.words) && Number.isFinite(data.longest);
       case 'TM': return Array.isArray(data.holes) && data.holes.length === 18 && data.total !== undefined;
       case 'OV':
         // Same "skip rather than crash" stance overrev/index.html's own board rendering takes on
@@ -997,6 +1008,7 @@ window.NGPC_AUTH = (function(){
       case 'SB': return renderShutTheBoxScorecardHTML(data);
       case 'PP': return renderPocketPoolScorecardHTML(data);
       case 'MG': return renderMiniGolfScorecardHTML(data);
+      case 'WP': return renderWordPocketScorecardHTML(data);
       case 'BE': return renderBloodEagleScorecardHTML(data);
       case 'TM': return renderTurfMastersScorecardHTML(data);
       case 'OV':
@@ -1046,6 +1058,10 @@ window.NGPC_AUTH = (function(){
       const c = {C:'Classic', F:'Fun Park'}[data.course] || '';
       const r = {W:'won', L:'lost', D:'drew'}[data.result] || '';
       return [c, (Number(data.holes)||0)+' holes', mgVsPar(data), r].filter(Boolean).join(' · ');
+    }
+    if(data.game==='WP'){
+      // Numbers + fixed words only -- callers put this into innerHTML unescaped.
+      return [data.mode==='D' ? 'daily' : '1 player', (Number(data.words)||0)+' words', (typeof data.best==='string' && data.best ? 'best '+data.best : (data.longest ? ((Number(data.longest)||0)+' letters best') : ''))].filter(Boolean).join(' \u00b7 ');
     }
     if(data.game==='BE'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.

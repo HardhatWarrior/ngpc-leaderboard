@@ -121,6 +121,24 @@
   .msg.ok{ background:rgba(79,191,139,.15); color:var(--good); border:1px solid rgba(79,191,139,.35); }
   .success-icon{ text-align:center; font-size:40px; margin-bottom:6px; }
   #success-view p{ text-align:center; color:var(--dim); font-size:13px; }
+  .wp-tabs{ display:flex; gap:8px; margin:6px 0 14px; }
+  .wp-tab{ width:auto; flex:1; padding:9px 12px; background:transparent; border:1px solid var(--border); color:var(--dim); font-size:12.5px; }
+  .wp-tab.on{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .wp-day{ display:flex; gap:16px; padding:14px 0; align-items:flex-start; }
+  .wp-day ~ .wp-day{ border-top:1px solid var(--border); }
+  .wp-day-grid{ flex:none; width:132px; }
+  .wp-grid{ width:132px; height:132px; display:block; border-radius:8px; background:var(--panel2); padding:0; }
+  .wp-grid-missing{ width:132px; height:132px; display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:11px; border:1px dashed var(--border); border-radius:8px; }
+  .wp-day-body{ flex:1; min-width:0; }
+  .wp-day-head{ display:flex; align-items:center; gap:10px; font-size:14px; }
+  .wp-today{ font-family:"Press Start 2P",monospace; font-size:8px; color:var(--accent-ink); background:var(--good); padding:3px 5px; border-radius:4px; }
+  .wp-day-stats{ font-size:11px; color:var(--dim); margin:2px 0 8px; }
+  .wp-entry{ display:grid; grid-template-columns:34px 1fr auto; align-items:center; gap:10px; padding:6px 4px; border-radius:6px; }
+  .wp-entry.top1{ background:rgba(92,143,214,.10); }
+  .wp-best{ font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--good); background:rgba(79,191,139,.12); border-radius:4px; padding:2px 6px; margin-left:6px; }
+  .wp-best.dim{ color:var(--dim); background:transparent; letter-spacing:0; font-weight:500; }
+  .row-avatar.sm{ width:32px; height:32px; }
+  @media (max-width:560px){ .wp-day{ flex-direction:column; } .wp-day-body{ width:100%; } }
   footer{ text-align:center; color:var(--dim); font-size:11px; padding-top:4px; }
 </style>
 <!-- Cloudflare Web Analytics -->
@@ -204,8 +222,14 @@
 
     <section class="panel">
       <h2>Leaderboard</h2>
+      <div class="wp-tabs" role="tablist">
+        <button type="button" class="wp-tab on" data-tab="daily" role="tab">Daily Word</button>
+        <button type="button" class="wp-tab" data-tab="solo" role="tab">1 Player</button>
+      </div>
       <div id="board-status"></div>
-      <div id="board"></div>
+      <p class="hint" id="daily-hint">The last five days of the daily word. Everyone plays the same sixteen letters; one try a day.</p>
+      <div id="board-daily"></div>
+      <div id="board-solo" hidden></div>
     </section>
   </main>
 
@@ -224,7 +248,7 @@
   const el = (id)=>document.getElementById(id);
   const accessGateEl = el('access-gate');
   const pageContentEl = el('page-content');
-  const boardEl = el('board'), boardStatusEl = el('board-status');
+  const boardStatusEl = el('board-status');
   const idleView = el('idle-view'), confirmView = el('confirm-view'), successView = el('success-view');
   const formMsg = el('form-msg'), confirmMsg = el('confirm-msg');
   const btnScan = el('btn-scan'), scanLive = el('scan-live'), scanFallback = el('scan-fallback');
@@ -232,38 +256,98 @@
 
   let db = null, pending = null, unsubscribeBoard = null;
 
+  // base-36 checksum: sum of the char codes of everything before it, mod 1296, two digits 0-9A-Z.
+  function wpChecksum(str){
+    let sum = 0;
+    for(let i=0;i<str.length;i++) sum += str.charCodeAt(i);
+    sum %= 1296;
+    return '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[Math.floor(sum/36)] + '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[sum%36];
+  }
+
+  // Days since 2000-01-01 for a console-clock YYMMDD (the cart reads the RTC year as 2000+yy).
+  function dayNumber(yymmdd){
+    const y = Math.floor(yymmdd/10000), m = Math.floor(yymmdd/100)%100, d = yymmdd%100;
+    return Math.round((Date.UTC(2000+y, m-1, d) - Date.UTC(2000,0,1)) / 86400000);
+  }
+  function validDate(yymmdd){
+    const y = Math.floor(yymmdd/10000), m = Math.floor(yymmdd/100)%100, d = yymmdd%100;
+    const t = new Date(Date.UTC(2000+y, m-1, d));
+    return t.getUTCFullYear() === 2000+y && t.getUTCMonth() === m-1 && t.getUTCDate() === d;
+  }
+  // Local calendar date n days from today as a YYMMDD number.
+  function yymmddOffset(offsetDays){
+    const t = new Date(); t.setHours(12,0,0,0); t.setDate(t.getDate()+offsetDays);
+    return (t.getFullYear()%100)*10000 + (t.getMonth()+1)*100 + t.getDate();
+  }
+  function fmtDay(yymmdd){
+    const y = Math.floor(yymmdd/10000), m = Math.floor(yymmdd/100)%100, d = yymmdd%100;
+    return new Date(2000+y, m-1, d).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'});
+  }
+
+  // Can `word` be spelled by touching tiles in this 4x4 grid (diagonals count, each tile once; the Q tile is "QU")?
+  function traceable(letters, word){
+    const used = new Array(16).fill(false);
+    function walk(pos, rest){
+      if(!rest) return true;
+      const tile = letters[pos] === 'Q' ? 'QU' : letters[pos];
+      if(!rest.startsWith(tile)) return false;
+      used[pos] = true;
+      const left = rest.slice(tile.length);
+      if(!left){ used[pos] = false; return true; }
+      const r = Math.floor(pos/4), c = pos%4;
+      for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++){
+        const nr = r+dr, nc = c+dc;
+        if((!dr && !dc) || nr<0 || nr>3 || nc<0 || nc>3) continue;
+        const n = nr*4+nc;
+        if(!used[n] && walk(n, left)){ used[pos] = false; return true; }
+      }
+      used[pos] = false;
+      return false;
+    }
+    for(let i=0;i<16;i++) if(walk(i, word)) return true;
+    return false;
+  }
+
+  // NGPC-DEV.COM/WP/ + WP V III 1 S|D SSSS WW L GGGG YYMMDD [WWWWWWWW] CC
+  // v1 = 27 chars (no word); v2 = 35 chars, WWWWWWWW = the best word padded with '-'. See WordPocket/GAME_SPEC.md.
   function parseWordPocketPayload(text){
-    if(text.length !== 27) return {error:"That code is the wrong length — rescan with the whole code in frame."};
-    const formatVersionStr = text.slice(2,3);
-    if(!/^\d{1}$/.test(formatVersionStr)) return {error:"That code has an unreadable format version."};
-    const formatVersion = parseInt(formatVersionStr,10);
+    const ver = text.slice(2,3);
+    if(ver !== '1' && ver !== '2') return {error:"That code is from a newer Word Pocket version this page can't read yet."};
+    const len = ver === '2' ? 35 : 27;
+    if(text.length !== len) return {error:"That code is the wrong length — rescan with the whole code in frame."};
+    if(!/^[0-9A-Z-]+$/.test(text)) return {error:"That code has characters a Word Pocket code never has."};
+    if(wpChecksum(text.slice(0,len-2)) !== text.slice(len-2)) return {error:"That code's checksum doesn't match — rescan it."};
     const initials = text.slice(3,6);
     if(!/^[A-Z]{3}$/.test(initials)) return {error:"That code's initials didn't look right."};
-    const resultFlagStr = text.slice(6,7);
-    if(!/^\d{1}$/.test(resultFlagStr)) return {error:"That code has an unreadable result flag."};
-    const resultFlag = parseInt(resultFlagStr,10);
-    const modeStr = text.slice(7,8);
-    if(!/^\d{1}$/.test(modeStr)) return {error:"That code has an unreadable mode."};
-    const mode = parseInt(modeStr,10);
-    const scoreStr = text.slice(8,12);
-    if(!/^\d{4}$/.test(scoreStr)) return {error:"That code has an unreadable score."};
-    const score = parseInt(scoreStr,10);
-    const wordsStr = text.slice(12,14);
-    if(!/^\d{2}$/.test(wordsStr)) return {error:"That code has an unreadable words."};
-    const words = parseInt(wordsStr,10);
-    const longestStr = text.slice(14,15);
-    if(!/^\d{1}$/.test(longestStr)) return {error:"That code has an unreadable longest."};
-    const longest = parseInt(longestStr,10);
-    const gridStr = text.slice(15,19);
-    if(!/^\d{4}$/.test(gridStr)) return {error:"That code has an unreadable grid."};
-    const grid = parseInt(gridStr,10);
-    const dateStr = text.slice(19,25);
-    if(!/^\d{6}$/.test(dateStr)) return {error:"That code has an unreadable date."};
-    const date = parseInt(dateStr,10);
-    const checksumStr = text.slice(25,27);
-    if(!/^\d{2}$/.test(checksumStr)) return {error:"That code has an unreadable checksum."};
-    const checksum = parseInt(checksumStr,10);
-    return { game:QR_GAME_CODE, formatVersion, initials, resultFlag, mode, score, words, longest, grid, date, checksum };
+    if(text.slice(6,7) !== '1') return {error:"That code has an unreadable result flag."};
+    const mode = text.slice(7,8);
+    if(mode !== 'S' && mode !== 'D') return {error:"That code has an unreadable mode."};
+    const score = parseInt(text.slice(8,12),10), words = parseInt(text.slice(12,14),10), longest = parseInt(text.slice(14,15),10);
+    const grid = parseInt(text.slice(15,19),10), date = parseInt(text.slice(19,25),10);
+    if([score,words,longest,grid,date].some(n=>!Number.isFinite(n))) return {error:"That code has an unreadable number."};
+    if(longest === 1 || longest === 2) return {error:"That code has an impossible longest word."};
+    if(longest === 0 ? (words !== 0 || score !== 0) : (words < 1 || score < words || score > words*16)) return {error:"That score doesn't add up for the number of words."};
+    if(grid > 8191) return {error:"That code has an unknown grid."};
+    if(mode === 'S'){
+      if(grid < 4096 || date !== 0) return {error:"That 1 PLAYER code has a daily grid or date in it."};
+    } else {
+      if(grid > 4095) return {error:"That daily code has a 1 PLAYER grid in it."};
+      if(!validDate(date)) return {error:"That daily code has an impossible date."};
+      if((dayNumber(date) & 4095) !== grid) return {error:"That daily code's grid doesn't match its date."};
+    }
+    const rec = { game:QR_GAME_CODE, formatVersion:ver, initials, mode, score, words, longest, grid, date };
+    if(ver === '2'){
+      const m = /^([A-Z]*)(-*)$/.exec(text.slice(25,33));
+      if(!m) return {error:"That code's best word didn't look right."};
+      const best = m[1];
+      if(best.length !== longest) return {error:"That code's best word doesn't match its longest-word length."};
+      if(mode === 'D' && longest){
+        const info = gridInfo(grid);
+        if(info && !traceable(info.letters, best)) return {error:"That code's best word can't be spelled from that day's letters."};
+      }
+      rec.best = best;
+    }
+    return rec;
   }
 
   function parsePayload(text){
@@ -291,59 +375,118 @@
 
   function formatDisplayValue(o){ return String(o.score).padStart(4,'0'); }
 
-  // TODO -- the submission's own "scorecard reconstruction" field asked for something this
-  // generator can't safely auto-implement from free text. The developer's exact request:
-  //   "Score is a direct payload field. Reject if the checksum does not match, if Words > 99, if Longest is 1, 2 or 9, if Grid > 8191, if mode D has Grid > 4095 or mode S has Grid < 4096, or if mode S has a non-zero date. Word points are 3=1, 4=2, 5=4, 6=7, 7=11, 8=16, so Score must be between Words and Words x 16, and at least the points of one word of the Longest length. Mode S entries form the main board. Mode D entries belong on a daily board grouped by the Date field."
-  // Implement it by hand (likely inside renderScorecardHTML and/or formatDisplayValue below),
-  // then delete this comment.
-
   function renderScorecardHTML(data){
-    const rows = '<tr><td>Format Version</td><td class="tk-val tnum">'+data.formatVersion+'</td></tr>'+
-      '<tr><td>Result Flag</td><td class="tk-val tnum">'+data.resultFlag+'</td></tr>'+
-      '<tr><td>Mode</td><td class="tk-val tnum">'+data.mode+'</td></tr>'+
+    const rows = '<tr><td>'+(data.mode==='D' ? 'Daily word' : '1 Player round')+'</td><td class="tk-val">'+(data.mode==='D' ? escapeHtml(fmtDay(data.date)) : '')+'</td></tr>'+
       '<tr><td>Score</td><td class="tk-val tnum">'+data.score+'</td></tr>'+
-      '<tr><td>Words</td><td class="tk-val tnum">'+data.words+'</td></tr>'+
-      '<tr><td>Longest</td><td class="tk-val tnum">'+data.longest+'</td></tr>'+
-      '<tr><td>Grid</td><td class="tk-val tnum">'+data.grid+'</td></tr>'+
-      '<tr><td>Date</td><td class="tk-val tnum">'+data.date+'</td></tr>'+
-      '<tr><td>Checksum</td><td class="tk-val tnum">'+data.checksum+'</td></tr>';
+      '<tr><td>Words found</td><td class="tk-val tnum">'+data.words+'</td></tr>'+
+      '<tr><td>Best word</td><td class="tk-val tnum">'+(data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : (data.longest ? (data.longest+' letters') : '-'))+'</td></tr>'+
+      '<tr><td>Grid</td><td class="tk-val tnum">#'+data.grid+'</td></tr>';
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
-  async function renderBoard(docs){
-    if(!docs.length){ boardEl.innerHTML = '<div class="empty-state">No scores yet — be the first on the board.</div>'; return; }
-    const uids = docs.map(d=>d.data().uid).filter(Boolean);
-    const avatars = (window.NGPC_AUTH && uids.length) ? await NGPC_AUTH.fetchAvatars(uids) : {};
-    boardEl.innerHTML = docs.map((d,i)=>{
-      const data = d.data();
-      const rank = i+1;
-      const usernameLine = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
-      const meta = [fmtWhen(data.submittedAt), usernameLine].filter(Boolean).join(' · ');
-      const hasAvatar = data.uid && avatars[data.uid];
-      const avatarHtml = hasAvatar ? '<canvas class="row-avatar" data-avatar-row="'+i+'"></canvas>' : '';
-      const rowHtml = '<div class="row'+(rank===1?' top1':'')+' has-detail" data-detail="d'+i+'">'+
-        '<div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
-        '<div><div class="initials">'+avatarHtml+escapeHtml(data.initials||'???')+'</div>'+
-          '<div class="row-meta">'+meta+'</div></div>'+
-        '<div class="score-val tnum">'+(data.score!=null?String(data.score):'-')+'</div>'+
-      '</div>';
-      const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'</div>';
-      return rowHtml + detailHtml;
+  // ---- the day's letters, drawn as the cart draws them (cream tiles, navy letters; Q is the "Qu" tile)
+  let gridLines = null;                       // wp/daily-grids.txt: "LETTERS words maxScore" for pool index 0-4095
+  const gridsReady = fetch('/wp/daily-grids.txt').then(r=>r.ok ? r.text() : Promise.reject()).then(t=>{ gridLines = t.split('\n'); }).catch(()=>{ gridLines = []; });
+  function gridInfo(idx){
+    const line = gridLines && gridLines[idx];
+    if(!line) return null;
+    const p = line.split(' ');
+    return { letters:p[0], words:+p[1], max:+p[2] };
+  }
+  function gridSvg(letters, label){
+    const T = 34, G = 4, W = 4*T + 3*G;
+    let out = '<svg class="wp-grid" viewBox="0 0 '+W+' '+W+'" role="img" aria-label="'+escapeHtml(label)+'">';
+    for(let i=0;i<16;i++){
+      const x = (i%4)*(T+G), y = Math.floor(i/4)*(T+G), ch = letters[i] === 'Q' ? 'Qu' : letters[i];
+      out += '<rect x="'+x+'" y="'+y+'" width="'+T+'" height="'+T+'" rx="5" fill="#f4eedd"/>'+
+        '<text x="'+(x+T/2)+'" y="'+(y+T/2+(ch.length>1?5:7))+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-weight="600" font-size="'+(ch.length>1?15:20)+'" fill="#10162a">'+escapeHtml(ch)+'</text>';
+    }
+    return out + '</svg>';
+  }
+
+  function entryRow(data, rank){
+    const who = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
+    const meta = [data.words+' words', who].filter(Boolean).join(' · ');
+    const bestHtml = data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
+    const av = data.uid ? '<canvas class="row-avatar sm" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
+    return '<div class="wp-entry'+(rank===1?' top1':'')+'">'+
+      '<div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
+      '<div><div class="initials">'+av+escapeHtml(data.initials||'???')+bestHtml+'</div><div class="row-meta">'+meta+'</div></div>'+
+      '<div class="score-val tnum">'+data.score+'</div></div>';
+  }
+
+  async function paintAvatars(rootEl){
+    if(!window.NGPC_AUTH) return;
+    const canvases = Array.from(rootEl.querySelectorAll('canvas[data-uid]'));
+    const uids = Array.from(new Set(canvases.map(c=>c.dataset.uid)));
+    if(!uids.length) return;
+    let avatars = {};
+    try{ avatars = await NGPC_AUTH.fetchAvatars(uids); }catch(e){}
+    canvases.forEach(c=>{ const a = avatars[c.dataset.uid]; if(a) NGPC_AUTH.renderAvatarToCanvas(c, a, 32/NGPC_AUTH.AVATAR_SIZE); else c.remove(); });
+  }
+
+  // ---- DAILY WORD: the last five calendar days, newest first, each with its letters and top scores
+  const DAILY_DAYS = 5, DAILY_SHOWN = 5;
+  const dailyEl = el('board-daily'), soloEl = el('board-solo');
+  let dailyDates = [], dailyDocs = {}, dailyUnsubs = [];
+
+  function sortScores(arr){
+    return arr.slice().sort((a,b)=> b.score-a.score || a.words-b.words || (a.submittedAt||0)-(b.submittedAt||0));
+  }
+
+  async function renderDaily(){
+    await gridsReady;
+    dailyEl.innerHTML = dailyDates.map(date=>{
+      const info = gridInfo(dayNumber(date) & 4095);
+      const rows = sortScores(dailyDocs[date] || []);
+      const shown = rows.slice(0, DAILY_SHOWN);
+      const art = info ? gridSvg(info.letters, 'Letters for '+fmtDay(date)) : '<div class="wp-grid-missing">grid unavailable</div>';
+      const stats = info ? (info.words+' words possible · up to '+info.max+' pts') : '';
+      return '<div class="wp-day">'+
+        '<div class="wp-day-grid">'+art+'</div>'+
+        '<div class="wp-day-body"><div class="wp-day-head"><b>'+escapeHtml(fmtDay(date))+'</b>'+(date===dailyDates[0] ? '<span class="wp-today">TODAY</span>' : '')+'</div>'+
+        '<div class="wp-day-stats">'+escapeHtml(stats)+'</div>'+
+        (shown.length ? shown.map((r,i)=>entryRow(r,i+1)).join('') : '<div class="empty-state" style="padding:10px 0;text-align:left">No scores yet.</div>')+
+        (rows.length>shown.length ? '<div class="row-meta" style="margin-top:6px">+ '+(rows.length-shown.length)+' more</div>' : '')+
+        '</div></div>';
     }).join('');
-    docs.forEach((d,i)=>{
-      const data = d.data();
-      if(!data.uid || !avatars[data.uid]) return;
-      const canvasEl = boardEl.querySelector('[data-avatar-row="'+i+'"]');
-      if(canvasEl && window.NGPC_AUTH) NGPC_AUTH.renderAvatarToCanvas(canvasEl, avatars[data.uid], 48/NGPC_AUTH.AVATAR_SIZE);
+    paintAvatars(dailyEl);
+  }
+
+  function subscribeDaily(){
+    dailyUnsubs.forEach(u=>u()); dailyUnsubs = [];
+    dailyDates = []; for(let i=0;i<DAILY_DAYS;i++) dailyDates.push(yymmddOffset(-i));
+    dailyDocs = {};
+    renderDaily();
+    dailyDates.forEach(date=>{
+      const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).where('mode','==','D').where('date','==',date);
+      dailyUnsubs.push(q.onSnapshot(
+        (snap)=>{ dailyDocs[date] = snap.docs.map(d=>d.data()); renderDaily(); },
+        (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
+      ));
     });
   }
 
-  boardEl.addEventListener('click', (e)=>{
-    const row = e.target.closest('.row.has-detail');
-    if(!row) return;
-    const detailId = row.dataset.detail;
-    if(detailId) el(detailId).hidden = !el(detailId).hidden;
-  });
+  // ---- 1 PLAYER: top ten rounds (equality-only query, sorted here -- no composite index needed)
+  async function renderSolo(docs){
+    const rows = sortScores(docs.map(d=>d.data())).slice(0,10);
+    if(!rows.length){ soloEl.innerHTML = '<div class="empty-state">No 1 PLAYER scores yet — be the first on the board.</div>'; return; }
+    soloEl.innerHTML = rows.map((data,i)=>{
+      const bestHtml = data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
+      const meta = [data.words+' words', fmtWhen(data.submittedAt), data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : ''].filter(Boolean).join(' · ');
+      const av = data.uid ? '<canvas class="row-avatar sm" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
+      return '<div class="wp-entry'+(i===0?' top1':'')+'"><div class="rank">'+(i===0?'🏆':('#'+(i+1)))+'</div>'+
+        '<div><div class="initials">'+av+escapeHtml(data.initials||'???')+bestHtml+'</div><div class="row-meta">'+meta+'</div></div>'+
+        '<div class="score-val tnum">'+data.score+'</div></div>';
+    }).join('');
+    paintAvatars(soloEl);
+  }
+
+  document.querySelectorAll('.wp-tab').forEach(btn=>btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.wp-tab').forEach(b=>b.classList.toggle('on', b===btn));
+    dailyEl.hidden = btn.dataset.tab !== 'daily';
+    soloEl.hidden = btn.dataset.tab !== 'solo';
+  }));
 
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -360,9 +503,10 @@
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
-    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).orderBy('score','desc').limit(10);
+    subscribeDaily();
+    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).where('mode','==','S');
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ renderBoard(snap.docs); },
+      (snap)=>{ renderSolo(snap.docs); },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
@@ -404,6 +548,10 @@
     formMsg.innerHTML = '';
     const result = parsePayload(lastPathSegment(text));
     if(result.error){ formMsg.innerHTML = '<div class="msg err">'+escapeHtml(result.error)+'</div>'; return; }
+    if(result.mode === 'D' && (result.date < yymmddOffset(-(DAILY_DAYS-1)) || result.date > yymmddOffset(1))){
+      formMsg.innerHTML = '<div class="msg err">That daily is from '+escapeHtml(fmtDay(result.date))+' — only the last five days are on the board. If today\'s date looks wrong, check the console clock.</div>';
+      return;
+    }
     resetScanUI();
     openConfirm(result);
   }
