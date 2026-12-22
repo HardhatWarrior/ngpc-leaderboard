@@ -1036,6 +1036,10 @@
           developerUid: sub.submitterUid,
           newUntil: null,
           updatedUntil: null,
+          // Every approved game starts open to the Testers group (and on the Testing Ground) so
+          // the developer can adjust it before taking it live.
+          testersGroup: true,
+          testingGround: true,
         });
         await db.collection('gameSubmissions').doc(subId).update({
           status: 'approved', reviewedAt: now,
