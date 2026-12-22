@@ -1,5 +1,5 @@
 {
-  "rev": 13,
+  "rev": 14,
   "games": [
     {
       "slug": "2k",
@@ -131,11 +131,11 @@
       "slug": "pp",
       "name": "Pocket Pool",
       "author": "HARDHATWARRIOR",
-      "version": "0.31",
-      "rom_rev": 1,
-      "rom_size": 2097152,
-      "rom_sha256": "f1a74d5819e5710ce4afda6b395044565c5b4c8a15436e615c54e4fa23e7b689",
-      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fpp%2Fpocketpool_31.ngc?alt=media&token=0ed53dda-12b8-43a3-8bf0-88fc3c07f1a0",
+      "version": "0.39",
+      "rom_rev": 2,
+      "rom_size": 524288,
+      "rom_sha256": "89bcac0fd0a56437e07b43cecce191bffaa3642baff3ead7170e27c0c8e98c97",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fpp%2Fpocketpool_39.ngc?alt=media&token=dd7e12e0-e169-42a4-9bc5-ffa85458e043",
       "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fpp%2Ficon.png?alt=media&token=2acc9160-a9fa-4c9d-bce5-2fd500525f5f",
       "screenshots": [
         "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/submissions%2FL44BFbmiNkhi2vvLdrPUIxkvmfs2%2FzO7OG3m3yEfBOTzSXcOT%2Fscreenshot.png?alt=media&token=4cb451e2-b527-4d50-9c20-9b63955b245f",
