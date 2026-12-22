@@ -284,6 +284,7 @@
     const t = new Date(Date.now() - 12*3600*1000);
     return yymmdd < (t.getUTCFullYear()%100)*10000 + (t.getUTCMonth()+1)*100 + t.getUTCDate();
   }
+  function bestHidden(data){ return data.mode==='D' && !dayOver(Number(data.date)||0); }
   function fmtDay(yymmdd){
     const y = Math.floor(yymmdd/10000), m = Math.floor(yymmdd/100)%100, d = yymmdd%100;
     return new Date(2000+y, m-1, d).toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'});
@@ -384,7 +385,7 @@
     const rows = '<tr><td>'+(data.mode==='D' ? 'Daily word' : '1 Player round')+'</td><td class="tk-val">'+(data.mode==='D' ? escapeHtml(fmtDay(data.date)) : '')+'</td></tr>'+
       '<tr><td>Score</td><td class="tk-val tnum">'+data.score+'</td></tr>'+
       '<tr><td>Words found</td><td class="tk-val tnum">'+data.words+'</td></tr>'+
-      '<tr><td>Best word</td><td class="tk-val tnum">'+(data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : (data.longest ? (data.longest+' letters') : '-'))+'</td></tr>'+
+      '<tr><td>Best word</td><td class="tk-val tnum">'+(bestHidden(data) ? 'hidden until day ends' : data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : (data.longest ? (data.longest+' letters') : '-'))+'</td></tr>'+
       '<tr><td>Grid</td><td class="tk-val tnum">#'+data.grid+'</td></tr>';
     return '<table class="tk-sheet">'+rows+'</table>';
   }
@@ -412,7 +413,7 @@
   function entryRow(data, rank){
     const who = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
     const meta = [data.words+' words', who].filter(Boolean).join(' · ');
-    const bestHtml = data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
+    const bestHtml = bestHidden(data) ? '' : data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
     const av = data.uid ? '<canvas class="row-avatar sm" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
     return '<div class="wp-entry'+(rank===1?' top1':'')+'">'+
       '<div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
@@ -477,7 +478,7 @@
     const rows = sortScores(docs.map(d=>d.data())).slice(0,10);
     if(!rows.length){ soloEl.innerHTML = '<div class="empty-state">No 1 PLAYER scores yet — be the first on the board.</div>'; return; }
     soloEl.innerHTML = rows.map((data,i)=>{
-      const bestHtml = data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
+      const bestHtml = bestHidden(data) ? '' : data.best ? '<span class="wp-best">'+escapeHtml(data.best)+'</span>' : (data.longest ? '<span class="wp-best dim">'+data.longest+' letters</span>' : '');
       const meta = [data.words+' words', fmtWhen(data.submittedAt), data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : ''].filter(Boolean).join(' · ');
       const av = data.uid ? '<canvas class="row-avatar sm" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
       return '<div class="wp-entry'+(i===0?' top1':'')+'"><div class="rank">'+(i===0?'🏆':('#'+(i+1)))+'</div>'+

@@ -802,12 +802,14 @@ window.NGPC_AUTH = (function(){
     return '<table class="tk-sheet">'+rows+'</table>';
   }
 
+  function wpDayOver(d){var t=new Date(Date.now()-12*3600*1000);return d<(t.getUTCFullYear()%100)*10000+(t.getUTCMonth()+1)*100+t.getUTCDate();}
+  function wpBestHidden(data){return data.mode==='D' && !wpDayOver(Number(data.date)||0);}
   function renderWordPocketScorecardHTML(data){
     const d = String(data.date||0).padStart(6,'0');
     const when = data.mode==='D' ? ('20'+d.slice(0,2)+'-'+d.slice(2,4)+'-'+d.slice(4,6)) : '';
     const rows = '<tr><td>'+(data.mode==='D' ? 'Daily word' : '1 Player round')+'</td><td class="tk-val">'+escapeHtml(when)+'</td></tr>'+
       '<tr><td>Words found</td><td class="tk-val tnum">'+(Number(data.words)||0)+'</td></tr>'+
-      '<tr><td>Best word</td><td class="tk-val tnum">'+(typeof data.best==='string' && data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : ((Number(data.longest)||0)+' letters'))+'</td></tr>'+
+      '<tr><td>Best word</td><td class="tk-val tnum">'+(wpBestHidden(data) ? 'hidden until day ends' : typeof data.best==='string' && data.best ? escapeHtml(data.best.replace(/QU/g,'Qu')) : ((Number(data.longest)||0)+' letters'))+'</td></tr>'+
       '<tr><td>Grid</td><td class="tk-val tnum">#'+(Number(data.grid)||0)+'</td></tr>';
     return '<table class="tk-sheet">'+rows+'</table>';
   }
@@ -1061,7 +1063,7 @@ window.NGPC_AUTH = (function(){
     }
     if(data.game==='WP'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
-      return [data.mode==='D' ? 'daily' : '1 player', (Number(data.words)||0)+' words', (typeof data.best==='string' && data.best ? 'best '+data.best : (data.longest ? ((Number(data.longest)||0)+' letters best') : ''))].filter(Boolean).join(' \u00b7 ');
+      return [data.mode==='D' ? 'daily' : '1 player', (Number(data.words)||0)+' words', (wpBestHidden(data) ? '' : typeof data.best==='string' && data.best ? 'best '+data.best : (data.longest ? ((Number(data.longest)||0)+' letters best') : ''))].filter(Boolean).join(' \u00b7 ');
     }
     if(data.game==='BE'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
