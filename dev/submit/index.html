@@ -243,11 +243,31 @@
     reader.readAsText(file);
   });
 
-  async function uploadSubmissionFile(uid, subId, file, name){
+  // Resumable upload (the compat SDK's put() is a resumable task) with live progress and up to 3
+  // attempts per file. A stalled attempt gives up after 60 s of no progress instead of the SDK's
+  // 10-minute default, so a flaky connection retries quickly and the error names the file.
+  async function uploadSubmissionFile(uid, subId, file, name, onProgress){
     const storage = firebase.storage();
+    storage.setMaxUploadRetryTime(60000);
     const ref = storage.ref().child('submissions/'+uid+'/'+subId+'/'+name);
-    await ref.put(file);
-    return ref.getDownloadURL();
+    let lastErr;
+    for(let attempt = 1; attempt <= 3; attempt++){
+      try{
+        await new Promise((resolve, reject)=>{
+          const task = ref.put(file);
+          task.on('state_changed',
+            snap=>onProgress && onProgress(snap.bytesTransferred, snap.totalBytes, attempt),
+            reject, resolve);
+        });
+        return await ref.getDownloadURL();
+      }catch(e){
+        lastErr = e;
+        if(e && (e.code === 'storage/unauthorized' || e.code === 'storage/unauthenticated')) break;
+      }
+    }
+    lastErr = lastErr || new Error('upload failed');
+    lastErr.message = 'Couldn’t upload ' + file.name + ' (' + (lastErr.code || lastErr.message) + ')';
+    throw lastErr;
   }
 
   async function renderMine(db, user){
@@ -330,13 +350,28 @@
       submitMsg.innerHTML = '<div class="msg ok">Uploading…</div>';
       try{
         const subId = db.collection('gameSubmissions').doc().id;
-        const uploads = [
-          uploadSubmissionFile(user.uid, subId, romFile, romFile.name),
-          uploadSubmissionFile(user.uid, subId, shotFile, 'screenshot.png'),
-          shot2File ? uploadSubmissionFile(user.uid, subId, shot2File, 'extra1'+shot2File.name.slice(shot2File.name.lastIndexOf('.'))) : Promise.resolve(null),
-          shot3File ? uploadSubmissionFile(user.uid, subId, shot3File, 'extra2'+shot3File.name.slice(shot3File.name.lastIndexOf('.'))) : Promise.resolve(null),
+        // One file at a time, each with its own progress line.
+        const jobs = [
+          [romFile, romFile.name],
+          [shotFile, 'screenshot.png'],
+          shot2File && [shot2File, 'extra1'+shot2File.name.slice(shot2File.name.lastIndexOf('.'))],
+          shot3File && [shot3File, 'extra2'+shot3File.name.slice(shot3File.name.lastIndexOf('.'))],
         ];
-        const [romPath, screenshotPath, extraScreenshot1Path, extraScreenshot2Path] = await Promise.all(uploads);
+        const total = jobs.filter(Boolean).length;
+        let done = 0;
+        const urls = [];
+        for(const job of jobs){
+          if(!job){ urls.push(null); continue; }
+          const [f, storedName] = job;
+          const label = 'Uploading ' + f.name + ' (' + (done+1) + ' of ' + total + ')';
+          submitMsg.innerHTML = '<div class="msg ok">'+escapeHtml(label)+'… 0%</div>';
+          urls.push(await uploadSubmissionFile(user.uid, subId, f, storedName, (sent, size, attempt)=>{
+            const pct = size ? Math.round(100*sent/size) : 0;
+            submitMsg.innerHTML = '<div class="msg ok">'+escapeHtml(label)+'… '+pct+'%'+(attempt>1 ? ' (retry '+(attempt-1)+')' : '')+'</div>';
+          }));
+          done++;
+        }
+        const [romPath, screenshotPath, extraScreenshot1Path, extraScreenshot2Path] = urls;
         await db.collection('gameSubmissions').doc(subId).set({
           submitterUid: user.uid,
           submitterUsername: user.username || '',
