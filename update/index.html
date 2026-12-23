@@ -56,7 +56,7 @@
       <h2>Getting your save off the cart</h2>
       <ol>
         <li>Put the flash cart with your old build in your flasher.</li>
-        <li>Read (back up / dump) the whole cart to a file with your flasher's software. The save lives inside the ROM image, so a full read is all you need (2 MB, or 4 MB for the 5-course Turf Masters build).</li>
+        <li>Read (back up / dump) the whole cart to a file with your flasher's software. The save lives inside the ROM image, so a full read is all you need (512 KB, 1 MB or 2 MB, or 4 MB for the 5-course Turf Masters build).</li>
         <li>Pick that file as the old ROM below, and the new build of the same game as the new ROM.</li>
       </ol>
     </section>
@@ -73,8 +73,8 @@
 
     <section class="panel">
       <h2>How it works</h2>
-      <p class="hint" style="margin:0">Our games keep their save in the cart's save area (the 16 KB at 0x1F8000-0x1FBFFF).
-        The updater copies that area from your old cart into the new build unchanged, so the new build finds the save
+      <p class="hint" style="margin:0">Our games keep their save in the 16 KB save area near the top of the cart image, so where it sits depends on the build's size (512 KB, 1 MB or 2 MB).
+        The updater copies that area unchanged from your old cart to the place the new build's size uses, so the new build finds the save
         exactly as if the cart had been updated in place, and upgrades it if the save format grew. Use builds of the
         <b>same game</b> (or the same pack): a save carried into a different game is ignored, or wiped by it.
         GUARDIANS OF THE NOCTURNE has its own updater with more options: <a href="/gn/update/" style="color:var(--accent)">/gn/update/</a>.</p>
@@ -102,6 +102,7 @@
       r.readAsArrayBuffer(f);
     });
   }
+  function sizeText(n) { return n >= 0x100000 ? (n / 0x100000) + " MB" : (n / 1024) + " KB"; }
   function ready() { $("go").disabled = !(oldRom && newRom && info); }
   function infoText(d) {
     if (d.kind === "turfmasters") return "a Neo Turf Masters save (the game's own 64 KB save block)";
@@ -114,7 +115,7 @@
     read($("romOld")).then(function (a) {
       if (!a) { ready(); return; }
       info = SC.inspect(a.b);
-      if (!info) { say(a.name + " is shorter than 2 MB, so it holds no save. Read the WHOLE cart back with your flasher and try that file.", "err"); ready(); return; }
+      if (!info) { say(a.name + " is not a whole cart image (512 KB, 1 MB or 2 MB), so it holds no save. Read the WHOLE cart back with your flasher and try that file.", "err"); ready(); return; }
       if (info.kind === "none") { say(a.name + ": the save area is empty, so there is no save to carry.", "err"); info = null; ready(); return; }
       oldRom = a;
       $("found").textContent = "Found " + infoText(info) + ".";
@@ -145,7 +146,8 @@
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-    say("Saved " + name + " with " + infoText(r.info) + "." + (r.padded ? " The build was padded to 2 MB, as flashers need." : "") +
+    say("Saved " + name + " with " + infoText(r.info) + "." + (r.info.size && r.info.size !== r.size ? " The save was moved from the " + sizeText(r.info.size) + " save area to the " + sizeText(r.size) + " one." : "") +
+        (r.padded ? " The build was padded to 2 MB, as flashers need." : "") +
         (r.skipped32 ? " Note: the new build uses part of the save area for itself, so only the main save block was carried." : "") +
         " Flash the whole file to your cart.", "ok");
   });

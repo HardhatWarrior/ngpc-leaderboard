@@ -1,14 +1,17 @@
 /* Generic NGPC save updater core (same logic as _Tools/ngpc_save_update.py).
  *
- * Every ngpc-dev.com game keeps its save inside the 16 Mbit cart image:
- *   block 33 (0x1FA000, 8 KB): ngpc_flash.c's append-only slots (magic CA FE 20 26, then the game's own data),
- *   block 32 (0x1F8000, 8 KB): the multipack journal's second block ('PPJ1' records) and Nocturne's added content.
+ * Every ngpc-dev.com game keeps its save in the two 8 KB blocks near the top of its cart image, 0x8000 and
+ * 0x6000 below the end: 0x078000/0x07A000 on a 512 KB cart, 0x0F8000/0x0FA000 on 1 MB, 0x1F8000/0x1FA000
+ * on 2 MB (older builds always used the 2 MB place):
+ *   upper block: ngpc_flash.c's append-only slots (magic CA FE 20 26, then the game's own data),
+ *   lower block: the multipack journal's second block ('PPJ1' records) and Nocturne's added content.
  * Flashing a new build rewrites the whole image, so those blocks are copied byte for byte from a dump of the
- * old cart into the new build. The game's own loader then reads (and, if its format grew, upgrades) the save
- * exactly as if the cart had been updated in place. Block 34+ (0x1FC000, the system area) is never touched. */
+ * old cart into the place the new build's size uses. The new build's own loader then reads (and, if its format
+ * grew, upgrades) the save. The system block at the very top is never touched. */
 (function (root) {
   "use strict";
-  var ROM_SIZE = 0x200000, MAX_SIZE = 0x400000, B32 = 0x1F8000, B33 = 0x1FA000, BLK = 0x2000;
+  var ROM_SIZE = 0x200000, MAX_SIZE = 0x400000, BLK = 0x2000, SIZES = [0x80000, 0x100000, 0x200000];
+  function area(n) { return { b32: n - 0x8000, b33: n - 0x6000 }; }
   /* Neo Turf Masters (retail, the leaderboard patch and the 5-course 4 MB build): the game's own flash save is the
    * 64 KB block at 0x1E0000 (it starts with the text "SAURUS GOLF"). The patch uses blocks 32/33 for code, so on
    * these images ONLY that block is carried. The new build already holds default slots there, so it is never blank. */
@@ -21,11 +24,11 @@
   /* what the save blocks of a dump hold */
   function isTM(rom) { return rom.length >= TM_OFF + TM_LEN && at(rom, TM_OFF, TM_SIG); }
 
-  function inspect(rom) {
-    if (rom.length < B33 + BLK) return null;
-    if (isTM(rom)) return { kind: "turfmasters", b32: false, b33: false, records: 0, tags: {}, tagList: [], journal: 0 };
-    var d = { b32: !blank(rom, B32), b33: !blank(rom, B33), records: 0, tags: {}, journal: 0 }, o, t, c, rs;
-    for (o = B33; o < B33 + BLK; o += 256) {
+  /* the save blocks as a cart of `size` bytes lays them out */
+  function scan(rom, size) {
+    var a = area(size);
+    var d = { size: size, b32: !blank(rom, a.b32), b33: !blank(rom, a.b33), records: 0, tags: {}, journal: 0 }, o, t, c, rs;
+    for (o = a.b33; o < a.b33 + BLK; o += 256) {
       if (!at(rom, o, MAGIC)) continue;
       d.records++;
       c = [rom[o + 4], rom[o + 5]];
@@ -33,18 +36,34 @@
       if (t) d.tags[t] = (d.tags[t] || 0) + 1;
     }
     for (rs = 512; rs <= 1024; rs *= 2)                     /* multipack journal records: tag at rec + size - 16 */
-      for (o = B32; o < B33 + BLK; o += rs) if (at(rom, o + rs - 16, PPJ)) d.journal++;
+      for (o = a.b32; o < a.b33 + BLK; o += rs) if (at(rom, o + rs - 16, PPJ)) d.journal++;
     d.kind = d.journal ? "multipack" : d.records ? "game" : (d.b33 || d.b32) ? "unknown" : "none";
     d.tagList = Object.keys(d.tags);
     return d;
   }
 
-  /* old: the old cart's dump; nw: the new build (padded to 2 MB here if shorter). -> { rom, info, copied32, padded } */
+  /* The dump's own size decides where to look. A flasher may read a whole 2 MB chip that holds a smaller build,
+   * so if that place has no save records, a smaller size's place is used when it has real ones. */
+  function inspect(rom) {
+    if (isTM(rom)) return { kind: "turfmasters", b32: false, b33: false, records: 0, tags: {}, tagList: [], journal: 0 };
+    if (SIZES.indexOf(rom.length) < 0 && rom.length < ROM_SIZE) return null;
+    var top = Math.min(rom.length, ROM_SIZE), own = scan(rom, top), i, d;
+    if (own.records || own.journal) return own;
+    for (i = SIZES.length - 1; i >= 0; i--) {
+      if (SIZES[i] >= top) continue;
+      d = scan(rom, SIZES[i]);
+      if (d.records || d.journal) return d;
+    }
+    return own;
+  }
+
+  /* old: the old cart's dump; nw: the new build. A 512 KB / 1 MB / 2 MB build keeps its size; any other length
+   * is an older fixed-address build and is padded to 2 MB. -> { rom, info, copied32, padded, size } */
   function updateRom(old, nw, opt) {
     opt = opt || {};
-    if (old.length < B33 + BLK) throw new Error("the old ROM is shorter than 2 MB, so it holds no save: read the WHOLE cart (2 MB) with your flasher");
     if (nw.length > MAX_SIZE) throw new Error("the new build is larger than 4 MB");
     var info = inspect(old);
+    if (!info) throw new Error("the old ROM is not a whole cart image (512 KB, 1 MB or 2 MB), so it holds no save: read the WHOLE cart with your flasher");
     if (info.kind === "turfmasters") {
       if (!isTM(nw)) throw new Error("the old ROM holds a Neo Turf Masters save but the new build is not a Turf Masters build");
       var tsize = nw.length < ROM_SIZE ? ROM_SIZE : nw.length, tout = new Uint8Array(tsize).fill(0xFF);
@@ -52,19 +71,21 @@
       tout.set(old.subarray(TM_OFF, TM_OFF + TM_LEN), TM_OFF);
       return { rom: tout, info: info, copied32: false, padded: nw.length < ROM_SIZE, skipped32: false, size: tsize };
     }
-    if (!info.b33 && !info.b32) throw new Error("the old ROM's save blocks are empty: there is no save to carry");
-    var out = new Uint8Array(ROM_SIZE).fill(0xFF), padded = nw.length < ROM_SIZE;
+    if (info.kind === "none") throw new Error("the old ROM's save blocks are empty: there is no save to carry");
+    if (nw.length > ROM_SIZE) throw new Error("the new build is larger than 2 MB");
+    var size = SIZES.indexOf(nw.length) >= 0 ? nw.length : ROM_SIZE;
+    var out = new Uint8Array(size).fill(0xFF), from = area(info.size), to = area(size);
     out.set(nw, 0);
-    if (!opt.force && !blank(out, B33)) throw new Error("the new build already holds a save (or data where the save goes): use a fresh copy of the build");
-    out.set(old.subarray(B33, B33 + BLK), B33);
+    if (!opt.force && !blank(out, to.b33)) throw new Error("the new build already holds a save (or data where the save goes): use a fresh copy of the build");
+    out.set(old.subarray(from.b33, from.b33 + BLK), to.b33);
     var copied32 = false;
     if (info.b32) {
-      if (blank(out, B32) || opt.force) { out.set(old.subarray(B32, B32 + BLK), B32); copied32 = true; }
+      if (blank(out, to.b32) || opt.force) { out.set(old.subarray(from.b32, from.b32 + BLK), to.b32); copied32 = true; }
     }
-    return { rom: out, info: info, copied32: copied32, padded: padded, skipped32: info.b32 && !copied32 };
+    return { rom: out, info: info, copied32: copied32, padded: size !== nw.length, skipped32: info.b32 && !copied32, size: size };
   }
 
-  var api = { inspect: inspect, updateRom: updateRom, ROM_SIZE: ROM_SIZE, MAX_SIZE: MAX_SIZE, B32: B32, B33: B33, BLK: BLK };
+  var api = { inspect: inspect, updateRom: updateRom, ROM_SIZE: ROM_SIZE, MAX_SIZE: MAX_SIZE, SIZES: SIZES, area: area, BLK: BLK };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NgpcSaveCore = api;
 })(typeof window !== "undefined" ? window : this);
