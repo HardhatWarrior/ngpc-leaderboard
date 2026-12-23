@@ -74,7 +74,7 @@
     <section class="panel">
       <h2>How it works</h2>
       <p class="hint" style="margin:0">Our games keep their save in the 16 KB save area near the top of the cart image, so where it sits depends on the build's size (512 KB, 1 MB or 2 MB).
-        The updater copies that area unchanged from your old cart to the place the new build's size uses, so the new build finds the save
+        Games over 2 MB keep it higher up in the first half of the cart, and that is handled too. The updater copies that area unchanged from your old cart to the place the new build's size uses, so the new build finds the save
         exactly as if the cart had been updated in place, and upgrades it if the save format grew. Use builds of the
         <b>same game</b> (or the same pack): a save carried into a different game is ignored, or wiped by it.
         GUARDIANS OF THE NOCTURNE has its own updater with more options: <a href="/gn/update/" style="color:var(--accent)">/gn/update/</a>.</p>
@@ -106,6 +106,7 @@
   function ready() { $("go").disabled = !(oldRom && newRom && info); }
   function infoText(d) {
     if (d.kind === "turfmasters") return "a Neo Turf Masters save (the game's own 64 KB save block)";
+    if (d.kind === "large") return "data in the cart's save blocks";
     if (d.kind === "multipack") return "a multipack save journal (" + d.journal + " record" + (d.journal > 1 ? "s" : "") + ")";
     if (d.kind === "game") return d.records + " save record" + (d.records > 1 ? "s" : "") + (d.tagList.length ? " (game tag " + d.tagList.join(", ") + ")" : "");
     return "data in the save area, in a format this page does not recognise (it is copied anyway)";
@@ -147,7 +148,8 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
     say("Saved " + name + " with " + infoText(r.info) + "." + (r.info.size && r.info.size !== r.size ? " The save was moved from the " + sizeText(r.info.size) + " save area to the " + sizeText(r.size) + " one." : "") +
-        (r.padded ? " The build was padded to 2 MB, as flashers need." : "") +
+        (r.padded ? " The build was padded to " + sizeText(r.size) + ", as flashers need." : "") +
+        (r.replaced ? " The new build came with its own save data, which yours replaced." : "") +
         (r.skipped32 ? " Note: the new build uses part of the save area for itself, so only the main save block was carried." : "") +
         " Flash the whole file to your cart.", "ok");
   });
