@@ -578,7 +578,10 @@
   // guaranteed to be the WHOLE submission.
   function payloadFromEntry(){
     const raw = location.hash ? location.hash.slice(1) : lastPathSegment(location.pathname);
-    const last = decodeURIComponent(lastPathSegment(raw));
+    // '/' and '%' are legitimate payload characters: a real code is never split on them.
+    let whole = raw;
+    try{ whole = decodeURIComponent(raw); }catch(e){}
+    const last = /^CA[GHC][01]/i.test(whole) ? whole : lastPathSegment(whole);
     if(last.length < 2) return null;
     // The pathname fallback above also matches this page's OWN url slug
     // ("/ca/" -> "ca") on a completely normal page load with no real scan

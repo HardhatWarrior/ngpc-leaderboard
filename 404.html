@@ -43,6 +43,12 @@
     // all-uppercase: hand the code to /gn/ in the hash, same as every other game's payload.
     var gn = /^GN([A-Z2-9]{8,320})$/i.exec(first);
     if(gn){ location.replace('/gn/#' + gn[1].toUpperCase()); return; }
+    // Carcassonne: NGPC-DEV.COM/CAG... has no folder, and its payload can contain '/'.
+    if(/^CA[GH][01]/.test(first)){
+      var whole = path.slice(1);
+      try{ whole = decodeURIComponent(whole); }catch(e){}
+      location.replace('/ca/#' + encodeURIComponent(whole)); return;
+    }
     var lower = first.toLowerCase();
     // Already lowercase and still not found -- a genuinely unknown path, not a casing mismatch.
     // Send home instead of redirecting to the exact same URL (which would just 404 again).

@@ -907,6 +907,10 @@
   }
 
   function routeToGame(text){
+    // Carcassonne payloads can contain '/' (a base-45 digit) and have no folder segment, so they
+    // must never be split on it: hand the whole thing to /ca/, encoded so spaces and '%' survive.
+    const ca = /(?:^|NGPC-DEV\.COM\/)(CA[GHC][01][\s\S]*)$/i.exec(String(text||'').replace(/^\s+/, ''));
+    if(ca && GAME_ROUTES.CA){ location.href = '/ca/?v=' + Date.now() + '#' + encodeURIComponent(ca[1].toUpperCase()); return; }
     const payload = lastPathSegment(text).toUpperCase();
     // The folder before the payload names the game when the QR is a full URL (NGPC-DEV.COM/TM/TS1...): trust it when
     // it is a known code -- some payloads don't start with their game's code (Turf Masters career stats = "TS1").

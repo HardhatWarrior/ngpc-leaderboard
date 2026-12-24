@@ -179,7 +179,9 @@
           showMsg('err', 'No QR code found on screen — make sure the in-game QR code is fully visible and try again.');
           return;
         }
-        const payload = lastPathSegment(value).toUpperCase();
+        // Carcassonne payloads can contain '/', so they are never split on it.
+        const ca = /(?:^|NGPC-DEV\.COM\/)(CA[GHC][01][\s\S]*)$/i.exec(String(value).replace(/^\s+/, ''));
+        const payload = (ca ? ca[1] : lastPathSegment(value)).toUpperCase();
         // Game codes are 2-6 characters -- longest-match against known codes, since there's no
         // delimiter after a variable-length code in the payload itself.
         const routes = await getGameRoutes();
@@ -197,7 +199,7 @@
         // submission (vs a real camera/photo scan) -- read once by the leaderboard page's own
         // SUBMIT_SOURCE before its boot() strips the query string, and stored on the score doc
         // for admin/game/index.html's scan-source breakdown.
-        location.href = '/'+targetSlug+'/?v='+Date.now()+'&src=capture#'+payload;
+        location.href = '/'+targetSlug+'/?v='+Date.now()+'&src=capture#'+(ca ? encodeURIComponent(payload) : payload);
       }catch(e){
         showMsg('err', 'Capture failed: '+escapeHtml(e.message||'unknown error'));
       }finally{
