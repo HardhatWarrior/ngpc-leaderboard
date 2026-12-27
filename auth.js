@@ -77,15 +77,14 @@ window.NGPC_AUTH = (function(){
       || (!!user && user.isDeveloper === true && !!gameData && gameData.developersGroup === true);
   }
 
-  // ---- Testing Ground (/games/): games/{slug}.section === 'solo' is the older admin tag (those stay
-  // public, as before); games/{slug}.testingGround === true is the flag any assigned developer can
-  // set on their own game from /admin/game/. Flagged games are visible/playable only to the game's
-  // manager, its preview testers, and every member of the Testers group.
-  function inTestingGround(g){ return !!g && (g.section === 'solo' || g.testingGround === true); }
+  // ---- Testing Ground (/games/): ONE setting, games/{slug}.testingGround, driven by both admin pages.
+  // A game on it leaves the main grid and is visible only to its manager, preview testers and the
+  // Testers group. section:'solo' (which also picks the shared /play/solo/ + /games/about/ pages)
+  // counts as on until testingGround is explicitly set false.
+  function inTestingGround(g){ return !!g && (g.testingGround === true || (g.section === 'solo' && g.testingGround !== false)); }
   function canViewTestingGround(user, g){
     if(!g) return false;
-    if(g.section === 'solo') return true;
-    if(g.testingGround !== true) return false;
+    if(!inTestingGround(g)) return g.section === 'solo';
     return canPreviewGame(user, g) || (!!user && user.isTester === true);
   }
 

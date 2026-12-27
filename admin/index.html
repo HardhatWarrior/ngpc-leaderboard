@@ -820,7 +820,7 @@
     // 'solo' (games/{slug}.section) moves a tile off the main grid onto /games/ -- see index.html's
     // loadGames() and games/index.html. No field at all means the normal QR/leaderboard section.
     function sectionCell(g){
-      const solo = g.section === 'solo';
+      const solo = NGPC_AUTH.inTestingGround(g);
       return '<button type="button" class="badge '+(solo?'pending':'promote-dev')+'" data-action="toggle-section" data-slug="'+encodeURIComponent(g.slug)+'" style="cursor:pointer;border:none" title="Click to move to the '+(solo?'main grid':'Testing Ground')+'">'
         + (solo ? 'Testing Ground' : 'Main') + '</button>';
     }
@@ -843,7 +843,7 @@
       : (g.romPath && g.iconPath && String(g.storeBlurb || '').trim() && g.devStatus !== 'coming-soon' && g.visibility !== 'hidden') ? 'In store' : 'Waiting';
     const SORT_KEYS = {
       name: g=>g.name||g.slug, status: g=>statusLabel(g.devStatus), active: g=>VISIBILITY_LABEL[gameVisibility(g)],
-      pinned: g=>g.pinnedAt ? 'Pinned' : 'Not pinned', section: g=>g.section === 'solo' ? 'Testing Ground' : 'Main',
+      pinned: g=>g.pinnedAt ? 'Pinned' : 'Not pinned', section: g=>NGPC_AUTH.inTestingGround(g) ? 'Testing Ground' : 'Main',
       dev: g=>g.developerUid ? (uidToUsername[g.developerUid] || '(unknown)') : (g.developerLabel || ''), store: storeState,
       new: g=>(g.newUntil && g.newUntil > Date.now()) ? 'NEW' : '',
     };
@@ -926,11 +926,11 @@
       if(sectionBtn){
         const slug = decodeURIComponent(sectionBtn.dataset.slug);
         const g = games.find(x=>x.slug===slug);
-        const next = g.section === 'solo' ? null : 'solo';
+        const next = !NGPC_AUTH.inTestingGround(g);
         sectionBtn.disabled = true;
         try{
-          await db.collection('games').doc(slug).update({section: next});
-          g.section = next;
+          await db.collection('games').doc(slug).update({testingGround: next});
+          g.testingGround = next;
           sectionBtn.outerHTML = sectionCell(g);
         }catch(err){
           gamesStatusEl.innerHTML = '<div class="msg err">Couldn’t move game: '+escapeHtml(err.message||'unknown error')+'</div>';

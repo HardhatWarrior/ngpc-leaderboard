@@ -242,6 +242,7 @@
       await db.collection('games').doc(slug).set({
         name,
         section: 'solo',
+        testingGround: true,
         description: description || null,
         manualUrl,
         titleImage,

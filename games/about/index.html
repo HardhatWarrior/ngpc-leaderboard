@@ -135,7 +135,7 @@
 
   NGPC_AUTH.db.collection('games').doc(slug).get().then(async function(doc){
     const data = doc.exists ? doc.data() : null;
-    if(!data || !NGPC_AUTH.inTestingGround(data)){ fail('That game isn’t available.'); return; }
+    if(!data || !(NGPC_AUTH.inTestingGround(data) || data.section === 'solo')){ fail('That game isn’t available.'); return; }
     await NGPC_AUTH.authReady;
     if(!NGPC_AUTH.canViewTestingGround(NGPC_AUTH.currentUser, data)){ fail('This game is on the Testing Ground, open to the Testers group — sign in if you’re a tester.'); return; }
 

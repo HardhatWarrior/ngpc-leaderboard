@@ -2641,9 +2641,9 @@
       });
     });
 
-    // Testing Ground flag, stored as the bool `testingGround`. A legacy section:'solo' game is
-    // already on the Testing Ground (public), so the flag only matters for the rest.
-    let currentTg = data.testingGround === true;
+    // Testing Ground flag, stored as the bool `testingGround` -- the same setting as the main admin's
+    // Section column (see auth.js inTestingGround()).
+    let currentTg = NGPC_AUTH.inTestingGround(data);
     const tgRow = el('tg-row');
     function paintTgButtons(){
       tgRow.querySelectorAll('.status-btn').forEach(btn=>{

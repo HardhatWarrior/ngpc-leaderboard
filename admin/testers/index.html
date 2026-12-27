@@ -205,7 +205,7 @@
     try{
       const [us, gs] = await Promise.all([A.db.collection('users').get(), A.db.collection('games').get()]);
       users = us.docs.map(d=>({ uid:d.id, username:d.data().username || d.id, isTester:d.data().isTester === true, isDeveloper:d.data().isDeveloper === true }));
-      games = gs.docs.map(d=>{ const x = d.data(); return { slug:d.id, name:x.name || d.id, code:x.code || '', devStatus:x.devStatus || '', section:x.section || '', t:x.testersGroup === true, tWas:x.testersGroup === true, d:x.developersGroup === true, dWas:x.developersGroup === true }; })
+      games = gs.docs.map(d=>{ const x = d.data(); return { slug:d.id, name:x.name || d.id, code:x.code || '', devStatus:x.devStatus || '', section:x.testingGround === true || (x.section === 'solo' && x.testingGround !== false) ? 'testing ground' : '', t:x.testersGroup === true, tWas:x.testersGroup === true, d:x.developersGroup === true, dWas:x.developersGroup === true }; })
         .sort((a,b)=>a.name.localeCompare(b.name));
     }catch(e){ denied.hidden = false; denied.textContent = 'Could not load: ' + (e.message || e); return; }
     el('members-panel').hidden = false; el('devs-panel').hidden = false; el('games-panel').hidden = false;
