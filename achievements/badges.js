@@ -188,7 +188,7 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
       if(!mine.length) return null;
       const list = defs.map(b=>{
         const hit = mine.find(b.test);
-        return { grp:b.grp||'', name:b.name, sub: hit ? (b.got ? b.got(hit) : 'Earned ' + fmtDate(hit.submittedAt)) : b.sub, at: hit ? hit.submittedAt : 0, on: !!hit, big: !!b.big };
+        return { grp:b.grp||'', name:b.name, sub: hit ? (b.got ? b.got(hit) : 'Earned ' + fmtDate(hit.submittedAt)) : (b.prog ? b.sub+' \u00b7 '+b.prog(mine) : b.sub), at: hit ? hit.submittedAt : 0, on: !!hit, big: !!b.big };
       });
       const got = list.filter(b=>b.on).length, head = pctHead(got, list.length);
       return { note: head.pct+'%', earned: got > 0, list: list, html:
@@ -261,6 +261,56 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
         test:(d,i,all)=>{ const s = all.slice(0, i+1); return s.some(pp9) && s.some(ppRun); }, got:d=>'Finished both games, '+fmtDate(d.submittedAt) },
     ], 'Counted from approved runs on the <a href="/pp/">Pocket Pool leaderboard</a>. Times include 10 seconds per foul.')
   );
+
+  // Mini Golf (MG): every badge comes from the submitted cards (`strokes` = 18 digits). The cart shows two codes for
+  // one round (scores only, scores + shots), so a round posted with both counts once: mgRounds() keeps the first.
+  // Pars and hole numbers are the cart's (MiniGolf/src/game/mg_course.c), the same as MgReplay.data.
+  const MG_PAR = { C:'222332323332234333', F:'333333333333333344' };
+  const MG_PAR_SUM = { C:48, F:56 };
+  const mgS = (d,h)=>Number(d.strokes[h-1]), mgPar = (d,h)=>Number(MG_PAR[d.course][h-1]);   // h = 1-18
+  const MG_ALL = Array.from({length:18}, (_,i)=>i+1);
+  function mgRounds(scores){
+    const seen = new Set();
+    return scores.filter(d=>d.game === 'MG' && MG_PAR[d.course] && /^[1-9]{18}$/.test(d.strokes || ''))
+      .sort((a,b)=>(a.submittedAt||0)-(b.submittedAt||0))
+      .filter(d=>{ const k = [d.initials, d.result, d.course, d.pins, d.strokes].join('|'); if(seen.has(k)) return false; seen.add(k); return true; });
+  }
+  const mgUpTo = (all, i)=>all.slice(0, i+1);
+  const mgAcedHoles = (all)=>{ const s = new Set(); all.forEach(d=>MG_ALL.forEach(h=>{ if(mgS(d,h) === 1) s.add(d.course+h); })); return s.size; };
+  const mgPinSets = (all)=>new Set(all.map(d=>d.course+d.pins)).size;
+  const mgWins = (all)=>all.filter(d=>d.result === 'W').length;
+  const mgParOn = (d, course, holes)=>d.course === course && holes.every(h=>mgS(d,h) <= mgPar(d,h));
+  const mgVs = (d)=>{ const v = d.total - MG_PAR_SUM[d.course]; return v === 0 ? 'even par' : v > 0 ? v+' over' : -v+' under'; };
+  const mgGot = (d)=>d.total+' strokes ('+mgVs(d)+'), '+fmtDate(d.submittedAt);
+  const mgUnder = (course, n)=>(d)=>d.course === course && d.total <= MG_PAR_SUM[course] - n;
+  const mgBoard = boardProvider('mg','Mini Golf','MG',[
+    { grp:'Rounds', name:'FIRST TEE',     sub:'submit a round', test:()=>true },
+    { grp:'Rounds', name:'REGULAR',       sub:'submit 10 rounds', test:(d,i)=>i >= 9, prog:a=>a.length+' / 10' },
+    { grp:'Rounds', name:'CLUB MEMBER',   sub:'submit 50 rounds', big:true, test:(d,i)=>i >= 49, prog:a=>a.length+' / 50' },
+    { grp:'Rounds', name:'DAY PASS',      sub:'play both courses', test:(d,i,a)=>new Set(mgUpTo(a,i).map(x=>x.course)).size === 2 },
+    { grp:'Rounds', name:'PIN COLLECTOR', sub:'play pins A, B and C on both courses', test:(d,i,a)=>mgPinSets(mgUpTo(a,i)) === 6, prog:a=>mgPinSets(a)+' / 6' },
+    { grp:'Scoring', name:'CLASSIC PAR',  sub:'CLASSIC in 48 strokes or fewer', test:mgUnder('C',0), got:mgGot },
+    { grp:'Scoring', name:'FUN PARK PAR', sub:'FUN PARK in 56 strokes or fewer', test:mgUnder('F',0), got:mgGot },
+    { grp:'Scoring', name:'CLASSIC PRO',  sub:'CLASSIC in 36 strokes or fewer (12 under)', big:true, test:mgUnder('C',12), got:mgGot },
+    { grp:'Scoring', name:'FUN PARK PRO', sub:'FUN PARK in 48 strokes or fewer (8 under)', big:true, test:mgUnder('F',8), got:mgGot },
+    { grp:'Scoring', name:'STEADY HANDS', sub:'a round with no hole over 4 strokes', test:d=>MG_ALL.every(h=>mgS(d,h) <= 4), got:mgGot },
+    { grp:'Scoring', name:'NO BOGEYS',    sub:'a round with no hole over par', big:true, test:d=>mgParOn(d, d.course, MG_ALL), got:mgGot },
+    { grp:'Holes in One', name:'ACE!',         sub:'a hole in one', test:d=>d.aces >= 1 },
+    { grp:'Holes in One', name:'HAT TRICK',    sub:'3 holes in one in a round', test:d=>d.aces >= 3 },
+    { grp:'Holes in One', name:'ON FIRE',      sub:'6 holes in one in a round', big:true, test:d=>d.aces >= 6 },
+    { grp:'Holes in One', name:'BACK TO BACK', sub:'holes in one on two holes in a row', test:d=>d.strokes.indexOf('11') >= 0 },
+    { grp:'Holes in One', name:'ACE CADDY',    sub:'ace 18 different holes', big:true, test:(d,i,a)=>mgAcedHoles(mgUpTo(a,i)) >= 18, prog:a=>mgAcedHoles(a)+' / 18' },
+    { grp:'Signature Holes', name:'MILLER\u2019S TALE', sub:'par or better on all 4 windmill holes in one FUN PARK round', test:d=>mgParOn(d,'F',[3,6,11,16]) },
+    { grp:'Signature Holes', name:'LOOP DE LOOP',  sub:'par or better on LOOP THE LOOP, CORKSCREW and LOOP AND DROP in one round', test:d=>mgParOn(d,'F',[4,8,13]) },
+    { grp:'Signature Holes', name:'ISLAND HOPPER', sub:'par or better on THE ISLAND and ISLAND GREEN',
+      test:(d,i,a)=>mgUpTo(a,i).some(x=>mgParOn(x,'C',[11])) && mgUpTo(a,i).some(x=>mgParOn(x,'F',[14])) },
+    { grp:'Signature Holes', name:'LUCKY BOUNCE',  sub:'ace PLINKO or PINBALL', test:d=>mgS(d, d.course === 'C' ? 17 : 15) === 1 },
+    { grp:'Signature Holes', name:'GRAND FINALE',  sub:'ace the 18th on either course', big:true, test:d=>mgS(d,18) === 1 },
+    { grp:'2 Player', name:'HEAD TO HEAD',    sub:'submit a 2 player round', test:d=>d.result !== '1' },
+    { grp:'2 Player', name:'CLUBHOUSE CHAMP', sub:'win 10 two player rounds', test:(d,i,a)=>mgWins(mgUpTo(a,i)) >= 10, prog:a=>mgWins(a)+' / 10' },
+    { grp:'Just for Fun', name:'SNOWMAN',     sub:'take exactly 8 strokes on a hole', test:d=>d.strokes.indexOf('8') >= 0 },
+  ], 'Counted from approved rounds on the <a href="/mg/">Mini Golf leaderboard</a>. A round posted with both of its codes counts once.');
+  PROVIDERS.push({ key:'mg', name:'Mini Golf', load(ctx){ return mgBoard.load(Object.assign({}, ctx, { scores: mgRounds(ctx.scores) })); } });
 
   // Metal Slug: one career doc per player (MS1M_<uid> / MS2M_<uid>, see /ms-career.js) holding the best run plus
   // per-mission lists (mBest, mClears, mPows ...). MS1 also counts the older total-only codes (MS1); MS2 Time Attack
@@ -645,5 +695,5 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
     ]; }
   }));
 
-window.NGPC_BADGES = { PROVIDERS: PROVIDERS, esc: esc, fmtDate: fmtDate };
+window.NGPC_BADGES = { PROVIDERS: PROVIDERS, mgRounds: mgRounds, mgAcedHoles: mgAcedHoles, esc: esc, fmtDate: fmtDate };
 })();

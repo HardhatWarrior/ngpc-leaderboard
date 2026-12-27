@@ -106,6 +106,23 @@
   .mg-card td.ace{ background:rgba(95,196,106,.30); color:var(--cream); font-weight:600; }
   .mg-card td.under{ color:var(--good); font-weight:600; }
   .mg-card td.over{ color:var(--danger); }
+  .career-badges{ margin-top:16px; }
+  .career-badges .g-head{ display:flex; align-items:center; gap:16px; margin:2px 0 10px; }
+  .career-badges .g-pct{ font-family:"Press Start 2P",monospace; font-size:22px; color:var(--gold,#e8c547); flex:none; }
+  .career-badges .g-sum{ flex:1; min-width:0; font-size:12.5px; }
+  .career-badges .bar{ height:10px; border-radius:5px; background:var(--navy); border:1px solid var(--border); overflow:hidden; margin:6px 0 4px; }
+  .career-badges .bar > i{ display:block; height:100%; background:var(--gold,#e8c547); }
+  .career-badges .g-title{ margin:0 0 4px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent2); }
+  .career-badges .grp{ font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:12px 0 6px; }
+  .career-badges .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
+  .career-badges .badge{ background:var(--navy); border:1px solid var(--border); border-radius:8px; padding:8px 9px; min-width:0; opacity:.5; }
+  .career-badges .badge b{ display:block; font-size:11.5px; color:var(--dim); overflow-wrap:anywhere; }
+  .career-badges .badge small{ display:block; font-size:10.5px; color:var(--dim); margin-top:2px; overflow-wrap:anywhere; }
+  .career-badges .badge.on{ opacity:1; border-color:var(--gold,#e8c547); background:rgba(232,197,71,.08); }
+  .career-badges .badge.on b{ color:var(--gold,#e8c547); } .career-badges .badge.on b::before{ content:"\2605  "; }
+  .career-badges .badge.on.big{ background:rgba(232,197,71,.2); }
+  .career-badges .fine{ font-size:11px; color:var(--dim); line-height:1.5; margin:10px 0 0; }
+  .career-badges .fine a{ color:var(--accent2); }
   .rp-box{ margin-top:12px; }
   .rp-canvas{ display:block; width:100%; max-width:640px; height:auto; margin:0 auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--border); background:#0c1a10; }
   .rp-status{ text-align:center; font-size:12px; color:var(--dim); margin:8px 0; min-height:1.4em; }
@@ -226,6 +243,14 @@
     </section>
 
     <section class="panel">
+      <details id="career-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Career</h2></summary>
+        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
+        <div id="career" style="margin-top:10px"></div>
+      </details>
+    </section>
+
+    <section class="panel">
       <h2>Leaderboard</h2>
       <p class="hint">Tap a round for its scorecard and replay.</p>
       <div class="mode-toggle">
@@ -242,7 +267,8 @@
 </div>
 
 <script src="/auth.js"></script>
-<script src="/mg/mg-replay.js?v=1"></script>
+<script src="/achievements/badges.js?v=24"></script>
+<script src="/mg/mg-replay.js?v=2"></script>
 <script>
 (function(){
   "use strict";
@@ -397,8 +423,7 @@
       if(!old){ seen.set(key, d); return; }
       const o = old.data();
       const xl = x.log ? 1 : 0, ol = o.log ? 1 : 0;
-      const xt = x.submittedAt && x.submittedAt.toMillis ? x.submittedAt.toMillis() : Infinity;
-      const ot = o.submittedAt && o.submittedAt.toMillis ? o.submittedAt.toMillis() : Infinity;
+      const xt = x.submittedAt || Infinity, ot = o.submittedAt || Infinity;
       if(xl > ol || (xl === ol && xt < ot)) seen.set(key, d);
     });
     const docs = Array.from(seen.values())
@@ -427,7 +452,7 @@
           '<div class="row-meta">'+meta+'</div></div>'+
         '<div class="score-val tnum">'+(Number.isFinite(data.total)?data.total:'-')+'<small>'+vsPar(data)+'</small></div>'+
       '</div>';
-      const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'<div class="rp-host" id="rp'+i+'"></div></div>';
+      const detailHtml = '<div class="row-detail" id="d'+i+'" hidden>'+renderScorecardHTML(data)+'<div class="rp-host" id="rp'+i+'"></div>'+viewCareerBtn(data)+'</div>';
       return rowHtml + detailHtml;
     }).join('');
     docs.forEach((d,i)=>{
@@ -513,13 +538,55 @@
     }
   }
 
+  // ---- My Career: totals over the player's rounds, and their badges from /achievements/badges.js ('mg').
+  let careerUid = null, careerBadgeToken = 0;
+  function myUid(){ return window.NGPC_AUTH && NGPC_AUTH.currentUser && NGPC_AUTH.currentUser.uid; }
+  function playerDocs(uid){ return latestDocs.map(d=>d.data()).filter(d=>d.uid === uid); }
+  function careerStatsHTML(docs){
+    const B = window.NGPC_BADGES;
+    if(!B) return '';
+    const row = (k,v)=>'<tr><td>'+k+'</td><td class="tk-val tnum">'+v+'</td></tr>';
+    const rounds = B.mgRounds(docs), n = (r)=>rounds.filter(d=>d.result === r).length;
+    const best = (c)=>{
+      const b = rounds.filter(d=>d.course === c).sort((x,y)=>x.total-y.total)[0];
+      return b ? b.total+' ('+vsPar(b)+')' : '-';
+    };
+    return '<table class="tk-sheet">'+row('Rounds', rounds.length)+row('Best on CLASSIC', best('C'))+row('Best on FUN PARK', best('F'))+
+      row('Holes in one', rounds.reduce((t,d)=>t+(Number(d.aces)||0), 0))+row('Different holes aced', B.mgAcedHoles(rounds)+' / 36')+
+      row('2 player won / lost / drew', n('W')+' / '+n('L')+' / '+n('D'))+'</table>';
+  }
+  async function drawCareer(){
+    const out = el('career'), me = myUid(), uid = careerUid || me;
+    const viewingOther = !!(careerUid && careerUid !== me);
+    el('career-back').hidden = !viewingOther || !me;
+    const docs = uid ? playerDocs(uid) : [];
+    const name = docs.length && docs[0].username ? '@'+docs[0].username.toUpperCase() : 'Player';
+    el('career-title').textContent = viewingOther ? name + '\u2019s Career' : 'My Career';
+    if(!uid){ out.innerHTML = '<div class="empty-state">Sign in to see your career and badges.</div>'; return; }
+    const token = ++careerBadgeToken;
+    out.innerHTML = (docs.length ? careerStatsHTML(docs) : '<div class="empty-state">'+(viewingOther ? 'No rounds from this player yet.' : 'No rounds yet. Scan the QR code at the end of a round.')+'</div>')+
+      '<div class="career-badges" id="career-badges"></div>';
+    const P = window.NGPC_BADGES && NGPC_BADGES.PROVIDERS.find(p=>p.key === 'mg');
+    if(!P) return;
+    let res = null; try{ res = await P.load({ uid: uid, self: uid === me, scores: docs }); }catch(e){}
+    if(token !== careerBadgeToken) return;
+    el('career-badges').innerHTML = res ? res.html.replace(/<h2 class="g-title">[\s\S]*?<\/h2>/, '<h2 class="g-title">Badges</h2>') : '';
+  }
+  document.addEventListener('click', (e)=>{
+    const v = e.target.closest('.view-career');
+    if(v){ e.stopPropagation(); careerUid = v.dataset.uid; drawCareer(); const p = el('career-panel'); p.open = true; p.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+    if(e.target.closest('#career-mine')){ careerUid = null; drawCareer(); }
+  }, true);
+  if(window.NGPC_AUTH) NGPC_AUTH.onAuthChange(()=>drawCareer());
+  function viewCareerBtn(data){ return data.uid ? '<button type="button" class="btn-secondary view-career" data-uid="'+escapeHtml(data.uid)+'" style="width:auto;display:inline;margin:8px 0 0;padding:4px 10px">View '+escapeHtml(data.username ? '@'+data.username.toUpperCase() : 'player')+'\u2019s career</button>' : ''; }
+
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
     // Equality-only query (no composite index needed); ranking and the tab split happen client-side.
     const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).limit(500);
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ latestDocs = snap.docs; renderBoard(); },
+      (snap)=>{ latestDocs = snap.docs; renderBoard(); drawCareer(); },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
