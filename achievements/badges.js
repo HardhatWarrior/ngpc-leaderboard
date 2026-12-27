@@ -197,6 +197,8 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
   }
   const pts = (n, label)=>({ name:label, sub:'a score of '+n.toLocaleString()+' or more', test:d=>d.score >= n,
                              got:d=>'Scored '+d.score.toLocaleString()+', '+fmtDate(d.submittedAt) });
+  const pp9 = (d)=>d.result === '1' && d.mode !== 'R', ppRun = (d)=>d.result === '1' && d.mode === 'R', ppAll9 = (d)=>pp9(d) && d.balls === 9;
+  const ppGot = (d)=>Math.floor(d.time/600)+':'+String(Math.floor(d.time/10)%60).padStart(2,'0')+'.'+(d.time%10)+' in '+d.shots+(d.shots === 1 ? ' shot, ' : ' shots, ')+fmtDate(d.submittedAt);
   const mmss = (t)=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   PROVIDERS.push(
     // The 2048 board keeps only the score, not the tile: a tile of 2^n needs at least (n-1)*2^n points of merging.
@@ -238,7 +240,26 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
     boardProvider('sb','Shut the Box','SB',[
       { name:'SHUT THE BOX', sub:'shut the box in a round (a round total of 0)', big:true,
         test:d=>Array.isArray(d.rounds) && d.rounds.some(r=>r === 0), got:d=>'Shut the box, '+fmtDate(d.submittedAt) },
-    ], 'Counted from approved series on the <a href="/sb/">Shut the Box leaderboard</a>.')
+    ], 'Counted from approved series on the <a href="/sb/">Shut the Box leaderboard</a>.'),
+    // Pocket Pool: `time` is tenths of a second with 10 s per foul already in it. mode 'R' = the 8-ball 1-15 run, no
+    // mode = 9-ball, which can end early (the 9 off a combo), so the skill and speed badges there need all nine down.
+    boardProvider('pp','Pocket Pool','PP',[
+      { grp:'9-Ball', name:'RACKED UP',    sub:'finish a 9-ball run', test:pp9, got:ppGot },
+      { grp:'9-Ball', name:'GOLDEN BREAK', sub:'win on the break, in a single shot', big:true, test:d=>pp9(d) && d.shots === 1, got:ppGot },
+      { grp:'9-Ball', name:'SHORTCUT',     sub:'win in 2 or more shots with balls still on the table', test:d=>pp9(d) && d.shots >= 2 && d.balls < 9,
+        got:d=>'Won with '+d.balls+(d.balls === 1 ? ' ball' : ' balls')+' down, '+fmtDate(d.submittedAt) },
+      { grp:'9-Ball', name:'SPOTLESS',     sub:'pot all nine balls with no fouls', test:d=>ppAll9(d) && d.fouls === 0, got:ppGot },
+      { grp:'9-Ball', name:'RUN OUT',      sub:'pot all nine in 9 shots or fewer with no fouls', big:true, test:d=>ppAll9(d) && d.fouls === 0 && d.shots <= 9, got:ppGot },
+      { grp:'9-Ball', name:'SPEED POOL',   sub:'pot all nine in under 1:00', test:d=>ppAll9(d) && d.time < 600, got:ppGot },
+      { grp:'9-Ball', name:'LIGHTNING',    sub:'pot all nine in under 0:40', test:d=>ppAll9(d) && d.time < 400, got:ppGot },
+      { grp:'8-Ball 1-15 Run', name:'FULL FIFTEEN',    sub:'finish a 1-15 run', test:ppRun, got:ppGot },
+      { grp:'8-Ball 1-15 Run', name:'CLEAN SWEEP',     sub:'finish a 1-15 run with no fouls', test:d=>ppRun(d) && d.fouls === 0, got:ppGot },
+      { grp:'8-Ball 1-15 Run', name:'SHARPSHOOTER',    sub:'finish a 1-15 run in 15 shots or fewer', test:d=>ppRun(d) && d.shots <= 15, got:ppGot },
+      { grp:'8-Ball 1-15 Run', name:'ONE-MINUTE RACK', sub:'finish a 1-15 run in under 1:00', big:true, test:d=>ppRun(d) && d.time < 600, got:ppGot },
+      // earned by the run that completes the pair (scores are oldest first)
+      { grp:'Both Games', name:'TWO-WAY PLAYER', sub:'finish a 9-ball run and a 1-15 run',
+        test:(d,i,all)=>{ const s = all.slice(0, i+1); return s.some(pp9) && s.some(ppRun); }, got:d=>'Finished both games, '+fmtDate(d.submittedAt) },
+    ], 'Counted from approved runs on the <a href="/pp/">Pocket Pool leaderboard</a>. Times include 10 seconds per foul.')
   );
 
   // Metal Slug: one career doc per player (MS1M_<uid> / MS2M_<uid>, see /ms-career.js) holding the best run plus
