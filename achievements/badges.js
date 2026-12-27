@@ -312,6 +312,61 @@ const esc = (s)=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'
   ], 'Counted from approved rounds on the <a href="/mg/">Mini Golf leaderboard</a>. A round posted with both of its codes counts once.');
   PROVIDERS.push({ key:'mg', name:'Mini Golf', load(ctx){ return mgBoard.load(Object.assign({}, ctx, { scores: mgRounds(ctx.scores) })); } });
 
+  // Classic Board Games (CB): only wins are submitted. variant K checkers, C chess, B backgammon; margin 2/3 = gammon/backgammon.
+  const cbGot = (d)=>(d.variant === 'B' ? 'Won in '+d.moves+' turns' : 'Won in '+d.moves+' moves')+', '+fmtDate(d.submittedAt);
+  const cbAll = (all, i, test)=>['K','C','B'].every(v=>all.slice(0, i+1).some(d=>d.variant === v && test(d)));
+  const cbCount = (all, test)=>['K','C','B'].filter(v=>all.some(d=>d.variant === v && test(d))).length+' / 3';
+  PROVIDERS.push(boardProvider('cb','Classic Board Games','CB',[
+    { grp:'Wins', name:'CHECKMATE',    sub:'win a game of chess',      test:d=>d.variant === 'C', got:cbGot },
+    { grp:'Wins', name:'KING ME',      sub:'win a game of checkers',   test:d=>d.variant === 'K', got:cbGot },
+    { grp:'Wins', name:'BORNE OFF',    sub:'win a game of backgammon', test:d=>d.variant === 'B', got:cbGot },
+    { grp:'Wins', name:'TRIPLE CROWN', sub:'win all three games', big:true, test:(d,i,a)=>cbAll(a, i, ()=>true), prog:a=>cbCount(a, ()=>true) },
+    { grp:'Skill', name:'HARD HITTER', sub:'beat Hard in all three games', big:true, test:(d,i,a)=>cbAll(a, i, x=>x.level === 'H'), prog:a=>cbCount(a, x=>x.level === 'H') },
+    { grp:'Skill', name:'BOTH SIDES',  sub:'win as White and as Black', test:(d,i,a)=>new Set(a.slice(0, i+1).map(x=>x.colour)).size === 2 },
+    { grp:'Skill', name:'SWIFT MATE',  sub:'win at chess in 25 moves or fewer', test:d=>d.variant === 'C' && d.moves <= 25, got:cbGot },
+    { grp:'Backgammon', name:'GAMMON',      sub:'win by a gammon or better', test:d=>d.variant === 'B' && d.margin >= 2, got:cbGot },
+    { grp:'Backgammon', name:'BACKGAMMON!', sub:'win by a backgammon', big:true, test:d=>d.variant === 'B' && d.margin === 3, got:cbGot },
+  ], 'Counted from approved wins on the <a href="/cb/">Classic Board Games leaderboard</a>.'));
+
+  // Farkle (FK): a game is finished once the score reaches the cart's 10,000 target.
+  const fkDone = (d)=>d.score >= 10000, fkWins = (all)=>all.filter(d=>d.resultChar === 'W').length;
+  const fkGot = (d)=>d.score.toLocaleString()+' in '+d.rounds+' rounds, '+fmtDate(d.submittedAt);
+  PROVIDERS.push(boardProvider('fk','Farkle','FK',[
+    { name:'FIRST ROLL',  sub:'submit a game', test:()=>true },
+    { name:'SPOTLESS',    sub:'finish a game with no farkles', big:true, test:d=>fkDone(d) && d.farkles === 0, got:fkGot },
+    { name:'UNLUCKY',     sub:'farkle 5 or more times in one game', test:d=>d.farkles >= 5, got:d=>d.farkles+' farkles, '+fmtDate(d.submittedAt) },
+    { name:'SPEED ROLLER',sub:'reach 10,000 in 12 rounds or fewer', test:d=>fkDone(d) && d.rounds <= 12, got:fkGot },
+    { name:'HIGH ROLLER', sub:'score 12,000 or more', test:d=>d.score >= 12000, got:fkGot },
+    { name:'TABLE BOSS',  sub:'win 10 games against an opponent', big:true, test:(d,i,a)=>fkWins(a.slice(0, i+1)) >= 10, prog:a=>fkWins(a)+' / 10' },
+  ], 'Counted from approved games on the <a href="/fk/">Farkle leaderboard</a>.'));
+
+  // Red Dragon (RD): one entry per hero, replaced by each newer upload. cls K/M/T, status A alive / D dead.
+  const rdLv = (n, name)=>({ grp:'Levels', name:name, sub:'reach level '+n, big:n === 12, test:d=>d.level >= n });
+  const rdPaths = (all)=>new Set(all.filter(d=>d.level >= 12).map(d=>d.cls)).size;
+  PROVIDERS.push(boardProvider('rd','Red Dragon','RD',[
+    rdLv(4,'SQUIRE'), rdLv(8,'VETERAN'), rdLv(12,'LEGEND'),
+    { grp:'Levels', name:'THREE PATHS', sub:'reach level 12 with all three classes', big:true, test:(d,i,a)=>rdPaths(a.slice(0, i+1)) === 3, prog:a=>rdPaths(a)+' / 3' },
+    { grp:'The Dragon', name:'DRAGON SLAYER',  sub:'kill the dragon', test:d=>d.dragonKills >= 1 },
+    { grp:'The Dragon', name:'DRAGON SCOURGE', sub:'kill the dragon 5 times with one hero', big:true, test:d=>d.dragonKills >= 5 },
+    { grp:'The Dragon', name:'SWIFT SLAYER',   sub:'have a dragon kill by day 30', big:true, test:d=>d.dragonKills >= 1 && d.daysPlayed <= 30 },
+    { grp:'The Dragon', name:'SURVIVOR',       sub:'reach 50 days played and still be alive', test:d=>d.daysPlayed >= 50 && d.status === 'A' },
+  ], 'Counted from your heroes on the <a href="/rd/">Red Dragon leaderboard</a>.'));
+
+  // Word Pocket (WP): mode D = a daily, date = yymmdd of that daily.
+  const wpDays = (all)=>Array.from(new Set(all.filter(d=>d.mode === 'D' && d.date).map(d=>Date.UTC(2000+Math.floor(d.date/10000), Math.floor(d.date/100)%100-1, d.date%100)/864e5))).sort((a,b)=>a-b);
+  const wpStreak = (all)=>{ let best = 0, run = 0, prev = null; wpDays(all).forEach(n=>{ run = n === prev+1 ? run+1 : 1; prev = n; best = Math.max(best, run); }); return best; };
+  const wpWords = (n, name)=>({ grp:'Words', name:name, sub:n+' words in one game', big:n >= 40, test:d=>d.words >= n, got:d=>d.words+' words, '+fmtDate(d.submittedAt) });
+  const wpScore = (n, name)=>({ grp:'Scoring', name:name, sub:'a score of '+n+' or more', big:n >= 200, test:d=>d.score >= n, got:d=>'Scored '+d.score+', '+fmtDate(d.submittedAt) });
+  PROVIDERS.push(boardProvider('wp','Word Pocket','WP',[
+    wpWords(20,'WORDSMITH'), wpWords(40,'LEXICON'),
+    { grp:'Words', name:'LONG SHOT',    sub:'find a word of 6 letters or more', test:d=>d.longest >= 6 },
+    { grp:'Words', name:'FULL STRETCH', sub:'find an 8-letter word', big:true, test:d=>d.longest >= 8 },
+    wpScore(100,'CENTURY'), wpScore(200,'DOUBLE CENTURY'),
+    { grp:'Daily', name:'DAILY HABIT', sub:'submit 7 different dailies', test:(d,i,a)=>wpDays(a.slice(0, i+1)).length >= 7, prog:a=>wpDays(a).length+' / 7' },
+    { grp:'Daily', name:'REGULAR',     sub:'submit 30 different dailies', big:true, test:(d,i,a)=>wpDays(a.slice(0, i+1)).length >= 30, prog:a=>wpDays(a).length+' / 30' },
+    { grp:'Daily', name:'STREAK',      sub:'dailies from 5 days in a row', test:(d,i,a)=>wpStreak(a.slice(0, i+1)) >= 5, prog:a=>wpStreak(a)+' / 5' },
+  ], 'Counted from approved scores on the <a href="/wp/">Word Pocket leaderboard</a>.'));
+
   // Metal Slug: one career doc per player (MS1M_<uid> / MS2M_<uid>, see /ms-career.js) holding the best run plus
   // per-mission lists (mBest, mClears, mPows ...). MS1 also counts the older total-only codes (MS1); MS2 Time Attack
   // times (MS2) stay one doc per stage. Career docs keep no per-badge dates, so earned badges just say "Earned".
