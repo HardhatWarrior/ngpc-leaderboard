@@ -1,5 +1,5 @@
 {
-  "rev": 14,
+  "rev": 15,
   "games": [
     {
       "slug": "2k",
@@ -110,11 +110,11 @@
       "slug": "ms",
       "name": "Minesweeper",
       "author": "HARDHATWARRIOR",
-      "version": "1.2",
-      "rom_rev": 2,
+      "version": "1.3",
+      "rom_rev": 3,
       "rom_size": 524288,
-      "rom_sha256": "d2c9c81dc863281746e5c605b23a9c97d05fe6c9314319e46988698c897167ce",
-      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fms%2Fminesweeper_v1.2.ngc?alt=media&token=3e34b1c9-a718-4e01-98a2-653e7f91eb5d",
+      "rom_sha256": "ad44bcd6338bffd5bc8bc963b3b775ad08e0e5bdef0c28aea1fe711ae017e4d5",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fms%2Fminesweeper_v1.3.ngc?alt=media&token=865c9164-cd3c-42df-8041-fb18e60ef41e",
       "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fms%2Ficon.png?alt=media&token=1c462586-3779-435f-b950-2b04fadc25e6",
       "screenshots": [
         "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fms%2Ftitle.png?alt=media&token=5e74ae9d-8ab8-4db6-b446-318419330607",
@@ -172,11 +172,11 @@
       "slug": "sd",
       "name": "Sudoku",
       "author": "HARDHATWARRIOR",
-      "version": "1.2",
-      "rom_rev": 2,
+      "version": "1.3",
+      "rom_rev": 3,
       "rom_size": 524288,
-      "rom_sha256": "5bcd1bda53d238e6caeb2d1005e8227a3bdaf3848147c2ae9797039218a30874",
-      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fsd%2Fsudoku_v1.2.ngc?alt=media&token=e8bcecbe-1d0c-4733-aa2f-d6fe563be796",
+      "rom_sha256": "de8b3f844428bb32caa36927f6d13d023cf76947bf0b4dbe4c255c31b2231c2c",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Fsd%2Fsudoku_v1.3.ngc?alt=media&token=9d8a4be6-554d-4dcb-beb1-f057a1c76406",
       "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fsd%2Ficon.png?alt=media&token=f6b82719-4586-4f99-b38b-cac022b108dc",
       "screenshots": [
         "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Fsd%2Ftitle.png?alt=media&token=b81f8c90-b4c3-45ba-aa1c-48e7fa1910bc",
