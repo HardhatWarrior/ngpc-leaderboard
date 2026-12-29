@@ -266,7 +266,8 @@
     <section class="panel">
       <h2>Leaderboard</h2>
       <div class="mode-toggle">
-        <button type="button" class="mode-btn active" id="diff-E" data-diff="E">Easy</button>
+        <button type="button" class="mode-btn active" id="diff-D" data-diff="D">Daily</button>
+        <button type="button" class="mode-btn" id="diff-E" data-diff="E">Easy</button>
         <button type="button" class="mode-btn" id="diff-M" data-diff="M">Medium</button>
         <button type="button" class="mode-btn" id="diff-H" data-diff="H">Hard</button>
       </div>
@@ -280,6 +281,7 @@
 </div>
 
 <script src="/auth.js"></script>
+<script src="/daily.js?v=1"></script>
 <script src="/achievements/badges.js?v=25"></script>
 <script>
 (function(){
@@ -292,8 +294,8 @@
   // ?src=capture before boot() strips the query string via history.replaceState()). Read once at
   // load, before that happens -- see admin/game/index.html's scan-source breakdown.
   const SUBMIT_SOURCE = new URLSearchParams(location.search).get('src') === 'capture' ? 'capture' : 'qr';
-  const DIFF_NAMES = {E:'Easy', M:'Medium', H:'Hard'};
-  let activeDiff = 'E';
+  const DIFF_NAMES = {D:'Daily', E:'Easy', M:'Medium', H:'Hard'};
+  let activeDiff = 'D';
 
   const el = (id)=>document.getElementById(id);
   const accessGateEl = el('access-gate');
@@ -303,7 +305,7 @@
   const formMsg = el('form-msg'), confirmMsg = el('confirm-msg');
   const btnScan = el('btn-scan'), scanLive = el('scan-live'), scanFallback = el('scan-fallback');
   const scanVideo = el('scan-video'), scanFile = el('scan-file');
-  const diffButtons = [el('diff-E'), el('diff-M'), el('diff-H')];
+  const diffButtons = [el('diff-D'), el('diff-E'), el('diff-M'), el('diff-H')];
 
   let db = null, pending = null, unsubscribeBoard = null, gameData = null;
 
@@ -364,6 +366,16 @@
       time: parseInt(fields.TIME, 10),
       misses: parseInt(fields.MISS, 10),
     };
+    // A DAILY code: a Medium puzzle, DAY-<yymmdd> instead of a real seed. Stored as difficulty 'D'
+    // with its date, so it stays off the Medium board.
+    if(fields.DAY !== undefined){
+      if(diff !== 'M' || !/^\d{6}$/.test(fields.DAY) || !NGPC_DAILY.validDate(Number(fields.DAY))) return {error:"That daily code has an impossible date."};
+      const date = Number(fields.DAY);
+      if(!NGPC_DAILY.onBoard(date)) return {error:'That daily is from '+NGPC_DAILY.fmtDay(date)+' — only the last five days are on the board. If today\'s date looks wrong, check the console clock.'};
+      result.difficulty = 'D';
+      result.date = date;
+      return result;
+    }
     if(fields.SEED !== undefined){
       if(!/^\d{5}$/.test(fields.SEED)) return {error:"That code has an unreadable seed."};
       const seed = parseInt(fields.SEED, 10);
@@ -469,6 +481,25 @@
     });
   }
 
+    async function paintAvatars(rootEl){
+    if(!window.NGPC_AUTH) return;
+    const canvases = Array.from(rootEl.querySelectorAll('canvas[data-uid]'));
+    const uids = Array.from(new Set(canvases.map(c=>c.dataset.uid)));
+    if(!uids.length) return;
+    let avatars = {};
+    try{ avatars = await NGPC_AUTH.fetchAvatars(uids); }catch(e){}
+    canvases.forEach(c=>{ const a = avatars[c.dataset.uid]; if(a) NGPC_AUTH.renderAvatarToCanvas(c, a, 48/NGPC_AUTH.AVATAR_SIZE); else c.remove(); });
+  }
+
+  function dailyRow(data, rank){
+    const who = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
+    const extra = data.misses!=null ? data.misses+' miss'+(data.misses===1?'':'es') : '';
+    const av = data.uid ? '<canvas class="row-avatar" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
+    return '<div class="row'+(rank===1?' top1':'')+'"><div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
+      '<div><div class="initials">'+av+escapeHtml(data.initials||'???')+'</div><div class="row-meta">'+[extra, who].filter(Boolean).join(' · ')+'</div></div>'+
+      '<div class="score-val tnum">'+fmtTime(data.time)+'</div></div>';
+  }
+
   boardEl.addEventListener('click', (e)=>{
     const row = e.target.closest('.row.has-detail');
     if(!row) return;
@@ -491,6 +522,12 @@
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
+    boardEl.innerHTML = '';
+    if(activeDiff === 'D'){
+      unsubscribeBoard = NGPC_DAILY.board({db:db, game:QR_GAME_CODE, difficulty:'D', el:boardEl, art:NGPC_DAILY.sudokuSvg, row:dailyRow,
+        after:paintAvatars, error:(err)=>{ boardStatusEl.textContent = friendlyDbError(err); }});
+      return;
+    }
     const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('difficulty','==',activeDiff).where('approved','==',true).orderBy('time','asc').limit(10);
     unsubscribeBoard = q.onSnapshot(
       (snap)=>{ renderBoard(snap.docs); },
@@ -538,7 +575,7 @@
     pending = parsed;
     el('confirm-initials').textContent = parsed.initials;
     el('confirm-score').textContent = fmtTime(parsed.time);
-    el('confirm-src').textContent = DIFF_NAMES[parsed.difficulty] + ' · From a scanned QR code';
+    el('confirm-src').textContent = DIFF_NAMES[parsed.difficulty] + (parsed.date ? ' ' + NGPC_DAILY.fmtDay(parsed.date) : '') + ' · From a scanned QR code';
     el('confirm-scorecard').innerHTML = renderSudokuScorecardHTML(parsed);
     confirmMsg.innerHTML = '';
     showStage('confirm');
@@ -714,6 +751,7 @@
     // Only set when the QR actually carried one -- Firestore rejects an explicit `undefined`
     // field value, and an un-updated cartridge's payload may not have a SEED- token at all yet.
     if(pending.seed != null) record.seed = pending.seed;
+    if(pending.date != null) record.date = pending.date;
     try{
       const res = await writeScore(record);
       btn.disabled = false;

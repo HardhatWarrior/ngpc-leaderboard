@@ -122,6 +122,9 @@
   .success-icon{ text-align:center; font-size:40px; margin-bottom:6px; }
   #success-view p{ text-align:center; color:var(--dim); font-size:13px; }
   footer{ text-align:center; color:var(--dim); font-size:11px; padding-top:4px; }
+  .mode-toggle{ display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .mode-btn{ width:auto; flex:1; padding:9px 12px; background:transparent; border:1px solid var(--border); color:var(--dim); font-size:12.5px; }
+  .mode-btn.active{ border-color:var(--accent); color:var(--cream); background:rgba(92,143,214,.14); }
 </style>
 <!-- Cloudflare Web Analytics -->
 <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "33e146de507a4007bb50d3d54f01816b"}'></script>
@@ -204,6 +207,10 @@
 
     <section class="panel">
       <h2>Leaderboard</h2>
+      <div class="mode-toggle">
+        <button type="button" class="mode-btn active" data-tab="daily">Daily</button>
+        <button type="button" class="mode-btn" data-tab="all">Easy &amp; Normal</button>
+      </div>
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
@@ -214,6 +221,7 @@
 </div>
 
 <script src="/auth.js"></script>
+<script src="/daily.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -287,10 +295,23 @@
     if(text.length < 2) return {error:"That code is too short to be a valid score."};
     const spec = getPayloadSpec();
     const bodyLen = spec.code.length + spec.fields.reduce((sum,f)=>sum+(f.width||0), 0);
+    // A DAILY code has difficulty 2 and its yymmdd after the spec's fields.
+    if(text.length === bodyLen + 8){
+      if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
+      const daily = parseSpecPayload(text.slice(0, bodyLen), spec);
+      if(daily.error) return daily;
+      const day = text.slice(bodyLen, bodyLen + 6);
+      if(daily.difficulty !== 2 || !/^\d{6}$/.test(day) || !NGPC_DAILY.validDate(Number(day))) return {error:"That daily code has an impossible date."};
+      daily.date = Number(day);
+      if(!NGPC_DAILY.onBoard(daily.date)) return {error:'That daily is from '+NGPC_DAILY.fmtDay(daily.date)+' — only the last five days are on the board. If today\'s date looks wrong, check the console clock.'};
+      return daily;
+    }
     if(text.length === bodyLen) return {error:"That code is from an older Minesweeper build (no checksum) — update the cartridge or ROM, then rescan."};
     if(text.length !== bodyLen + 2) return {error:"That code is the wrong length — rescan with the whole code in frame."};
     if(!payloadChecksumOk(text)) return {error:"That code didn't scan cleanly (checksum mismatch) — rescan it."};
-    return parseSpecPayload(text.slice(0, bodyLen), spec);
+    const result = parseSpecPayload(text.slice(0, bodyLen), spec);
+    if(result.difficulty === 2) return {error:"That daily code is missing its date — rescan it."};
+    return result;
   }
 
   function lastPathSegment(text){
@@ -313,7 +334,8 @@
     return m + ':' + String(s).padStart(2,'0');
   }
 
-  const DIFF_NAMES = {"0":"Easy","1":"Normal"};
+  const DIFF_NAMES = {"0":"Easy","1":"Normal","2":"Daily"};
+  let activeTab = 'daily';
 
   // Reads games/ms.display (set graphically from admin/game/'s own "Leaderboard Display" panel)
   // instead of hardcoding these choices -- defaults below reproduce exactly what this page shipped
@@ -399,6 +421,25 @@
     });
   }
 
+  async function paintAvatars(rootEl){
+    if(!window.NGPC_AUTH) return;
+    const canvases = Array.from(rootEl.querySelectorAll('canvas[data-uid]'));
+    const uids = Array.from(new Set(canvases.map(c=>c.dataset.uid)));
+    if(!uids.length) return;
+    let avatars = {};
+    try{ avatars = await NGPC_AUTH.fetchAvatars(uids); }catch(e){}
+    canvases.forEach(c=>{ const a = avatars[c.dataset.uid]; if(a) NGPC_AUTH.renderAvatarToCanvas(c, a, 48/NGPC_AUTH.AVATAR_SIZE); else c.remove(); });
+  }
+
+  function dailyRow(data, rank){
+    const who = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
+    const extra = data.misses!=null ? data.misses+' miss'+(data.misses===1?'':'es') : '';
+    const av = data.uid ? '<canvas class="row-avatar" data-uid="'+escapeHtml(data.uid)+'"></canvas>' : '';
+    return '<div class="row'+(rank===1?' top1':'')+'"><div class="rank">'+(rank===1?'🏆':('#'+rank))+'</div>'+
+      '<div><div class="initials">'+av+escapeHtml(data.initials||'???')+'</div><div class="row-meta">'+[extra, who].filter(Boolean).join(' · ')+'</div></div>'+
+      '<div class="score-val tnum">'+fmtTime(data.time)+'</div></div>';
+  }
+
   boardEl.addEventListener('click', (e)=>{
     const row = e.target.closest('.row.has-detail');
     if(!row) return;
@@ -421,13 +462,30 @@
   function subscribeBoard(){
     if(unsubscribeBoard){ unsubscribeBoard(); unsubscribeBoard = null; }
     if(!db) return;
-    const spec = getPayloadSpec();
-    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).orderBy(spec.sortField, spec.sortDir).limit(10);
+    boardEl.innerHTML = '';
+    if(activeTab === 'daily'){
+      unsubscribeBoard = NGPC_DAILY.board({db:db, game:QR_GAME_CODE, difficulty:2, el:boardEl, art:NGPC_DAILY.minesSvg, row:dailyRow,
+        after:paintAvatars, error:(err)=>{ boardStatusEl.textContent = friendlyDbError(err); }});
+      return;
+    }
+    // Equality filters only (no composite index), sorted here; dailies (difficulty 2) stay off this board.
+    const spec = getPayloadSpec(), dir = spec.sortDir === 'desc' ? -1 : 1;
+    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).where('difficulty','in',[0,1]);
     unsubscribeBoard = q.onSnapshot(
-      (snap)=>{ renderBoard(snap.docs); },
+      (snap)=>{
+        const top = snap.docs.slice().sort((a,b)=> dir*(a.data()[spec.sortField]-b.data()[spec.sortField])).slice(0,10);
+        if(activeTab === 'all') renderBoard(top);
+      },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
+
+  document.querySelectorAll('.mode-btn').forEach(btn=>btn.addEventListener('click', ()=>{
+    if(activeTab === btn.dataset.tab) return;
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active', b===btn));
+    subscribeBoard();
+  }));
 
   function initDb(){
     if(!firebase || !firebase.firestore){ boardStatusEl.innerHTML = '<div class="msg err">Firestore module not available</div>'; return; }
@@ -456,7 +514,7 @@
     pending = parsed;
     el('confirm-initials').textContent = parsed.initials || '';
     el('confirm-score').textContent = formatDisplayValue(parsed);
-    el('confirm-src').textContent = 'From a scanned QR code';
+    el('confirm-src').textContent = (parsed.date ? 'Daily ' + NGPC_DAILY.fmtDay(parsed.date) + ' · ' : '') + 'From a scanned QR code';
     el('confirm-scorecard').innerHTML = renderScorecardHTML(parsed);
     confirmMsg.innerHTML = '';
     showStage('confirm');

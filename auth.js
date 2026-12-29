@@ -702,7 +702,7 @@ window.NGPC_AUTH = (function(){
   // Sudoku's own difficulty names (see sd/index.html's DIFF_NAMES) -- duplicated here rather than
   // imported since every other game's small lookup tables (OV_COURSES etc.) follow the same
   // each-page-keeps-its-own-copy convention.
-  const SD_DIFF_NAMES = {E:'Easy', M:'Medium', H:'Hard'};
+  const SD_DIFF_NAMES = {D:'Daily', E:'Easy', M:'Medium', H:'Hard'};
   function formatSdTime(seconds){
     const m = Math.floor(seconds/60), s = seconds%60;
     return m + ':' + String(s).padStart(2,'0');

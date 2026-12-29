@@ -669,13 +669,15 @@ service cloud.firestore {
       // submission review, same path any future developer submission goes through.
       function isSudokuScore(d) {
         return d.game == 'SD'
-          && d.keys().hasOnly(['game', 'initials', 'difficulty', 'time', 'misses', 'seed', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.keys().hasOnly(['game', 'initials', 'difficulty', 'time', 'misses', 'seed', 'date', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           // Added after the original spec shipped -- an un-updated cartridge's QR has no
           // initials at all, so this stays optional the same way `seed` does below (a pre-update
           // score already on the board keeps working; see sd/index.html's own `data.initials ||
           // '???'` fallback on the board row).
           && (!('initials' in d) || (d.initials is string && d.initials.matches('^[A-Z0-9 .]{3}$')))
-          && d.difficulty is string && d.difficulty in ['E', 'M', 'H']
+          // 'D' = DAILY, the only kind that carries a date (yymmdd)
+          && d.difficulty is string && d.difficulty in ['E', 'M', 'H', 'D']
+          && (d.difficulty == 'D' ? ('date' in d && d.date is int && d.date >= 0 && d.date <= 991231) : !('date' in d))
           && d.time is int && d.time >= 0 && d.time <= 99999
           && d.misses is int && d.misses >= 0 && d.misses <= 999
           // Optional -- added after the original spec shipped, so an un-updated cartridge's QR
@@ -773,9 +775,11 @@ service cloud.firestore {
       // hand-tightened against the developer's real difficulty enum/time range.
       function isMinesweeperScore(d) {
         return d.game == 'MS'
-          && d.keys().hasOnly(['game', 'initials', 'difficulty', 'time', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.keys().hasOnly(['game', 'initials', 'difficulty', 'time', 'date', 'source', 'submittedAt', 'uid', 'username', 'approved'])
           && d.initials is string && d.initials.matches('^[A-Z]{3}$')
           && d.difficulty is int && d.difficulty >= 0 && d.difficulty <= 9
+          // 2 = DAILY, the only kind that carries a date (yymmdd)
+          && (d.difficulty == 2 ? ('date' in d && d.date is int && d.date >= 0 && d.date <= 991231) : !('date' in d))
           && d.time is int && d.time >= 0 && d.time <= 9999
           && d.source is string && d.source in ['qr', 'capture']
           && d.submittedAt is int
