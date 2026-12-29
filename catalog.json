@@ -1,5 +1,5 @@
 {
-  "rev": 15,
+  "rev": 16,
   "games": [
     {
       "slug": "2k",
@@ -126,6 +126,26 @@
       "store_allowed": true,
       "downloads": 65,
       "added": "2026-09-22"
+    },
+    {
+      "slug": "overrev",
+      "name": "Over Rev",
+      "author": "TIXUL",
+      "version": "v3.0",
+      "rom_rev": 1,
+      "rom_size": 2097152,
+      "rom_sha256": "9b064ebfaf9c4a85f4507bd0d7e6d729d54784fe20a2a5a59b2de5de2e90de14",
+      "download_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/roms%2Foverrev%2Foverrev-v3.ngc?alt=media&token=427c3635-7df8-4cad-8589-a78319c3f2d7",
+      "icon_url": "https://firebasestorage.googleapis.com/v0/b/ngpc-leaderboard.firebasestorage.app/o/game-art%2Foverrev%2Ficon.png?alt=media&token=32b95555-2a16-4eb5-8ef1-e1185e441405",
+      "screenshots": [
+        "https://www.ngpc-dev.com/assets/overrev-title.png"
+      ],
+      "blurb": "Pocket Racing",
+      "description": "OVER REV — a racer for the Neo Geo Pocket Color",
+      "save_compatible_since": 1,
+      "store_allowed": true,
+      "downloads": 87,
+      "added": "2026-09-20"
     },
     {
       "slug": "pp",
