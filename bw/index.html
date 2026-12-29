@@ -646,7 +646,6 @@
           <div class="stat-tile"><div class="stat-label">Scores submitted</div><div class="stat-val tnum" id="st-subs">0</div><div class="stat-sub" id="st-subs-sub"></div></div>
         </div>
         <div class="ach-block" id="st-ach" hidden><div class="stat-label">Achievements</div><div id="st-ach-body"></div></div>
-        <div class="ach-block" id="mybadges-wrap" hidden><div class="stat-label">My badges <a href="/achievements/?g=bw" style="text-transform:none;letter-spacing:0;font-size:11.5px;margin-left:6px;color:var(--accent2)">All my badges &rarr;</a></div><div id="mybadges"></div></div>
         <div id="career-view" hidden>
           <div class="career-cols">
             <div><h3>1 player games</h3><table class="career-table tnum" id="career-1p"></table></div>
@@ -668,6 +667,14 @@
         <div id="career-msg"></div>
       </div>
       </div>
+    </section>
+
+    <section class="panel" id="mybadges-wrap" hidden>
+      <details id="badges-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 style="display:inline">My Badges</h2></summary>
+        <div id="mybadges"></div>
+        <p class="row-meta" style="margin:8px 0 0"><a href="/achievements/?g=bw">All my badges &rarr;</a></p>
+      </details>
     </section>
 
     <section class="panel" id="leaderboard-panel">

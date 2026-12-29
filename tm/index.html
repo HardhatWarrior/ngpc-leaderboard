@@ -272,10 +272,6 @@
       <div id="mystats-card"></div>
       <p class="hint" id="mystats-when"></p>
       </div>
-      <div id="mybadges-wrap" hidden>
-        <h3 class="sub-h">My badges <a href="/achievements/?g=tm" style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11.5px;margin-left:6px">All my badges &rarr;</a></h3>
-        <div id="mybadges"></div>
-      </div>
       <h3 class="sub-h" id="my-replays">My hole replays</h3>
       <p class="hint">Every hole you open from a replay QR while signed in is kept here automatically. Make real-game videos of up to 5 of them (making a 6th asks which to overwrite), download them, and share up to 2 to the public gallery below. <a href="/tm/holes/" style="color:var(--accent)">All my holes &rarr;</a></p>
       <div id="myreplays-box"></div>
@@ -287,6 +283,14 @@
       <div class="t-note" id="tm-t-note" hidden></div>
       <div class="mode-toggle" id="tm-t-tabs"></div>
       <div id="tm-t-body"></div>
+    </section>
+
+    <section class="panel" id="mybadges-wrap" hidden>
+      <details id="badges-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 style="display:inline">My Badges</h2></summary>
+        <div id="mybadges"></div>
+        <p class="row-meta" style="margin:8px 0 0"><a href="/achievements/?g=tm">All my badges &rarr;</a></p>
+      </details>
     </section>
 
     <section class="panel">

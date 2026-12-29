@@ -227,18 +227,18 @@
     </section>
 
     <section class="panel">
+      <details id="career-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Badges &amp; Career</h2></summary>
+        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
+        <div id="career" style="margin-top:10px"></div>
+      </details>
+    </section>
+
+    <section class="panel">
       <h2>Mission Leaderboard</h2>
       <div class="row-meta" style="margin:-4px 0 10px">Main game total score at a MISSION COMPLETE — each player’s best.</div>
       <div id="board-status"></div>
       <div id="board"></div>
-    </section>
-
-    <section class="panel">
-      <details id="career-panel">
-        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Career</h2></summary>
-        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
-        <div id="career" style="margin-top:10px"></div>
-      </details>
     </section>
 
     <section class="panel">
@@ -496,7 +496,7 @@
     el('career-back').hidden = !viewingOther || !me;
     const c = uid ? careerDoc(uid) : null;
     const name = viewingOther ? (c && c.username ? '@'+c.username.toUpperCase() : 'Player') : '';
-    el('career-title').textContent = viewingOther ? name + '’s Career' : 'My Career';
+    el('career-title').textContent = viewingOther ? name + '’s Career' : 'My Badges & Career';
     if(!uid){ out.innerHTML = '<div class="empty-state">Sign in to see your career stats.</div>'; return; }
     if(!c){ out.innerHTML = '<div class="empty-state">'+(viewingOther ? 'No mission codes for this player yet.' : 'No mission codes yet. Scan the QR shown after a MISSION COMPLETE.')+'</div>'; drawCareerBadges(uid, missionDocs.concat(allDocs).map(d=>d.data()).filter(d=>d.uid === uid)); return; }
     const done = c.mClears.filter(x=>x > 0).length;

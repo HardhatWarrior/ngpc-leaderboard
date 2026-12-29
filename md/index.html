@@ -221,18 +221,19 @@
     </section>
 
     <section class="panel">
+      <details id="career-panel">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Badges &amp; Career</h2></summary>
+        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
+        <div id="career" style="margin-top:10px"></div>
+      </details>
+    </section>
+
+    <section class="panel">
       <h2>Leaderboard</h2>
       <div id="board-status"></div>
       <div id="board"></div>
     </section>
 
-    <section class="panel">
-      <details id="career-panel">
-        <summary style="cursor:pointer;list-style-position:inside"><h2 id="career-title" style="display:inline">My Career</h2></summary>
-        <div id="career-back" hidden style="margin:10px 0 0"><button type="button" class="btn-secondary" id="career-mine" style="width:auto;display:inline;margin:0;padding:4px 10px">Back to my career</button></div>
-        <div id="career" style="margin-top:10px"></div>
-      </details>
-    </section>
   </main>
 
   <footer>&copy; 2026 Neo Geo Pocket Homebrew - www.ngpc-dev.com &middot; <a href="mailto:support@ngpc-dev.com" style="color:inherit">support@ngpc-dev.com</a></footer>
@@ -412,7 +413,7 @@
     const viewingOther = !!(careerUid && careerUid !== me);
     el('career-back').hidden = !viewingOther || !me;
     const c = uid ? careerDoc(uid) : null;
-    el('career-title').textContent = viewingOther ? ((c && c.username ? '@'+c.username.toUpperCase() : 'Player') + '’s Career') : 'My Career';
+    el('career-title').textContent = viewingOther ? ((c && c.username ? '@'+c.username.toUpperCase() : 'Player') + '’s Career') : 'My Badges & Career';
     if(!uid){ out.innerHTML = '<div class="empty-state">Sign in to see your career stats.</div>'; return; }
     const token = ++careerBadgeToken;
     out.innerHTML = (c ? careerStats(c) : '<div class="empty-state">'+(viewingOther ? 'No career codes for this player yet.' : 'No career yet. Scan a QR after a Self Challenge game.')+'</div>')+

@@ -251,6 +251,13 @@
     </section>
 
     <section class="panel">
+      <details id="badges-panel" data-game="sk">
+        <summary style="cursor:pointer;list-style-position:inside"><h2 style="display:inline">My Badges</h2></summary>
+        <div class="my-badges"></div>
+      </details>
+    </section>
+
+    <section class="panel">
       <h2>Leaderboard</h2>
       <p class="hint">Ranked by stars: each level earns up to 3, the same as on the cartridge, and a level solved with the in-game HINT counts as 1. Ties go to fewest total moves over par (par = the fewest moves the solver found for each level), then fewest total moves. MASTER = all 30 levels solved; PERFECT = all 90 stars. One entry per player: submitting a newer code from SCORES updates your entry whenever it ranks better, so it grows as you progress.</p>
       <div id="board-status"></div>
@@ -934,5 +941,7 @@
 })();
 </script>
 
+<script src="/achievements/badges.js?v=25"></script>
+<script src="/badges-panel.js?v=1"></script>
 </body>
 </html>
