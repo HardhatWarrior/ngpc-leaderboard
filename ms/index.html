@@ -216,7 +216,8 @@
       <h2>Leaderboard</h2>
       <div class="mode-toggle">
         <button type="button" class="mode-btn active" data-tab="daily">Daily</button>
-        <button type="button" class="mode-btn" data-tab="all">Easy &amp; Normal</button>
+        <button type="button" class="mode-btn" data-tab="0">Easy</button>
+        <button type="button" class="mode-btn" data-tab="1">Normal</button>
       </div>
       <div id="board-status"></div>
       <div id="board"></div>
@@ -404,7 +405,8 @@
       const data = d.data();
       const rank = i+1;
       const usernameLine = data.username ? ('<a href="/user/?u='+encodeURIComponent(data.username)+'">@'+escapeHtml(data.username.toUpperCase())+'</a>') : '';
-      const inlineRaw = settings.inlineField ? data[settings.inlineField] : null;
+      // each tab is one difficulty, so repeating it on every row says nothing
+      const inlineRaw = settings.inlineField && settings.inlineField !== 'difficulty' ? data[settings.inlineField] : null;
       const inlineLine = inlineRaw != null ? ((settings.inlinePrefix ? settings.inlinePrefix+' ' : '') + (settings.inlineLabels[String(inlineRaw)] || String(inlineRaw))) : '';
       const meta = [fmtWhen(data.submittedAt), inlineLine, usernameLine].filter(Boolean).join(' · ');
       const hasAvatar = data.uid && avatars[data.uid];
@@ -475,24 +477,26 @@
         after:paintAvatars, error:(err)=>{ boardStatusEl.textContent = friendlyDbError(err); }});
       return;
     }
-    // Equality filters only (no composite index), sorted here; dailies (difficulty 2) stay off this board.
+    // Equality filters only (no composite index), sorted here; one difficulty per tab (0 Easy, 1 Normal).
+    const tab = activeTab;
     const spec = getPayloadSpec(), dir = spec.sortDir === 'desc' ? -1 : 1;
-    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).where('difficulty','in',[0,1]);
+    const q = db.collection('scores').where('game','==',QR_GAME_CODE).where('approved','==',true).where('difficulty','==',Number(activeTab));
     unsubscribeBoard = q.onSnapshot(
       (snap)=>{
         const top = snap.docs.slice().sort((a,b)=> dir*(a.data()[spec.sortField]-b.data()[spec.sortField])).slice(0,10);
-        if(activeTab === 'all') renderBoard(top);
+        if(activeTab === tab) renderBoard(top);
       },
       (err)=>{ boardStatusEl.textContent = friendlyDbError(err); }
     );
   }
 
-  document.querySelectorAll('.mode-btn').forEach(btn=>btn.addEventListener('click', ()=>{
-    if(activeTab === btn.dataset.tab) return;
-    activeTab = btn.dataset.tab;
-    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active', b===btn));
+  function showTab(tab){
+    if(activeTab === tab) return;
+    activeTab = tab;
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
     subscribeBoard();
-  }));
+  }
+  document.querySelectorAll('.mode-btn').forEach(btn=>btn.addEventListener('click', ()=>showTab(btn.dataset.tab)));
 
   function initDb(){
     if(!firebase || !firebase.firestore){ boardStatusEl.innerHTML = '<div class="msg err">Firestore module not available</div>'; return; }
@@ -685,6 +689,7 @@
       btn.disabled = false;
       if(res.ok){
         el('success-text').textContent = (pending.initials||'') + ' — ' + formatDisplayValue(pending) + ' submitted to the leaderboard.';
+        showTab(pending.date ? 'daily' : String(pending.difficulty));
         pending = null;
         showStage('success');
       } else {
