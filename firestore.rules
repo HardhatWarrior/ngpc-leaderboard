@@ -773,6 +773,22 @@ service cloud.firestore {
       // gameSubmissions/9iAElrQRLjCJt4QV7slB's own payload spec (every field fixed-width, no
       // manual TODOs left) -- bounds are the generator's plain "10^width - 1" guess, not yet
       // hand-tightened against the developer's real difficulty enum/time range.
+      // The New Zealand Story: mode 0 single / 1 cable co-op (a board each), stage 1-20, score. The
+      // QR's version, record slot and CRC are checked client-side only.
+      function isNewZealandStoryScore(d) {
+        return d.game == 'NZS'
+          && d.keys().hasOnly(['game', 'initials', 'mode', 'stage', 'score', 'source', 'submittedAt', 'uid', 'username', 'approved'])
+          && d.initials is string && d.initials.matches('^[A-Z]{3}$')
+          && d.mode is int && d.mode >= 0 && d.mode <= 1
+          && d.stage is int && d.stage >= 1 && d.stage <= 20
+          && d.score is int && d.score >= 0 && d.score <= 9999999999
+          && d.source is string && d.source in ['qr', 'capture']
+          && d.submittedAt is int
+          && d.submittedAt <= request.time.toMillis() + 300000
+          && d.submittedAt >= request.time.toMillis() - 300000
+          && hasValidIdentity(d);
+      }
+
       function isMinesweeperScore(d) {
         return d.game == 'MS'
           && d.keys().hasOnly(['game', 'initials', 'difficulty', 'time', 'date', 'source', 'submittedAt', 'uid', 'username', 'approved'])
@@ -1298,6 +1314,7 @@ service cloud.firestore {
           || (request.resource.data.game == 'PP' && isPocketPoolScore(request.resource.data))
           || (request.resource.data.game == 'MG' && isMiniGolfScore(request.resource.data))
           || (request.resource.data.game == 'WP' && isWordPocketScore(request.resource.data))
+          || (request.resource.data.game == 'NZS' && isNewZealandStoryScore(request.resource.data))
           || (request.resource.data.game == 'BE' && isBloodEagleScore(request.resource.data))
           || (request.resource.data.game == 'CB' && isClassicBoardGamesScore(request.resource.data))
           || (request.resource.data.game == 'TM' && isTurfMastersScore(request.resource.data))

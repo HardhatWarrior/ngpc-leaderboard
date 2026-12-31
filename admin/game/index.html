@@ -1202,6 +1202,21 @@
   }
 
   const PAYLOAD_SPECS = {
+    nzs: {
+      urlPrefix: 'NGPC-DEV.COM/NZS/',
+      urlNote: 'Submitted by the developer. Cheat, Free Save and extra lives/continues runs are never recorded by the cart.',
+      fields: [
+        {name:'Game code', width:'3', format:'fixed', notes:'"NZS"'},
+        {name:'Payload version', width:'1', format:'fixed', notes:'always "1"'},
+        {name:'Initials', width:'3', format:'A-Z', notes:''},
+        {name:'Mode', width:'1', format:'0 / 1', notes:'0 = single player, 1 = cable co-op'},
+        {name:'Record slot', width:'1', format:'0-3', notes:'position in the on-cartridge table; not stored'},
+        {name:'Stage', width:'2', format:'01-20', notes:'1 = 1-1, 5 = 2-1, 20 = 5-4'},
+        {name:'Score', width:'10', format:'numeric, zero-padded', notes:'higher is better'},
+        {name:'Checksum', width:'4', format:'base-36', notes:'CRC-16 (poly 0x1021, start 0x4E5A) of the 21 characters before it; verified client-side, not stored'},
+      ],
+      totalLength: '16 (prefix) + 25 chars',
+    },
     gn: {
       urlPrefix: 'NGPC-DEV.COM/GN',
       urlNote: 'The TALE CODE screen’s A:QR (src/game/tale.c QR_PREFIX). No slash and no initials after GN: the code’s symbols follow directly (decoders strip everything up to the last "/" and the leading "GN"). The same code is typed by hand on the cart (ENTER CODE), so the QR is only a convenience.',

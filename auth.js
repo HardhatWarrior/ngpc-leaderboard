@@ -967,6 +967,7 @@ window.NGPC_AUTH = (function(){
   // True for a game whose row expands into a click-to-reveal detail (Bowling/Yahtzee/Farkle/
   // 2048/Over Rev/Sudoku/Xenon 2); false for Tetris, whose own leaderboard shows lines/level as
   // plain inline meta text instead -- scoreInlineMeta() covers that case.
+  function nzsStage(n){ n = Number(n)||1; return (Math.floor((n-1)/4)+1)+'-'+((n-1)%4+1); }
   function scoreHasDetail(data){
     switch(data.game){
       case 'BW': return Array.isArray(data.rolls) && data.rolls.length>0;
@@ -984,6 +985,7 @@ window.NGPC_AUTH = (function(){
       case 'PP': return Number.isFinite(data.time) && Number.isFinite(data.shots);
       case 'MG': return Number.isFinite(data.total) && typeof data.strokes === 'string';
       case 'WP': return Number.isFinite(data.words) && Number.isFinite(data.longest);
+      case 'NZS': return Number.isFinite(data.stage);
       case 'TM': return Array.isArray(data.holes) && data.holes.length === 18 && data.total !== undefined;
       case 'OV':
         // Same "skip rather than crash" stance overrev/index.html's own board rendering takes on
@@ -1010,6 +1012,7 @@ window.NGPC_AUTH = (function(){
       case 'PP': return renderPocketPoolScorecardHTML(data);
       case 'MG': return renderMiniGolfScorecardHTML(data);
       case 'WP': return renderWordPocketScorecardHTML(data);
+      case 'NZS': return '<table class="tk-sheet"><tr><td>Mode</td><td class="tk-val">'+(data.mode===1?'Cable Co-op':'Single Player')+'</td></tr><tr><td>Stage</td><td class="tk-val">'+nzsStage(data.stage)+'</td></tr><tr><td>Score</td><td class="tk-val">'+(Number(data.score)||0)+'</td></tr></table>';
       case 'BE': return renderBloodEagleScorecardHTML(data);
       case 'TM': return renderTurfMastersScorecardHTML(data);
       case 'OV':
@@ -1059,6 +1062,10 @@ window.NGPC_AUTH = (function(){
       const c = {C:'Classic', F:'Fun Park'}[data.course] || '';
       const r = {W:'won', L:'lost', D:'drew'}[data.result] || '';
       return [c, (Number(data.holes)||0)+' holes', mgVsPar(data), r].filter(Boolean).join(' · ');
+    }
+    if(data.game==='NZS'){
+      // Numbers + fixed words only -- callers put this into innerHTML unescaped.
+      return (data.mode===1?'co-op':'1 player')+' · stage '+nzsStage(data.stage);
     }
     if(data.game==='WP'){
       // Numbers + fixed words only -- callers put this into innerHTML unescaped.
